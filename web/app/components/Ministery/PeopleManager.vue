@@ -31,7 +31,7 @@
           :loading="people.isLoading.value"
           :disabled="people.isAdding.value"
           :no-data-text="people.isLoading.value ? 'Carregando…' : 'Todas as pessoas da igreja já estão aqui'"
-          :menu-props="{ maxHeight: 280 }"
+          :menu-props="selectMenuProps"
         >
           <template #item="{ props: itemProps, item }">
             <v-list-item v-bind="itemProps" :subtitle="item.raw.subtitle" />
@@ -174,6 +174,7 @@
  * ministérios e assistente) e na aba Pessoas do ministério.
  */
 import { computed, ref, watch } from "vue";
+import { selectMenuProps } from "../../utils/selectMenuProps";
 import { Plus, UserMinus, UserPlus, Users } from "lucide-vue-next";
 import type { DepartmentMember } from "../../../composables/useDepartments";
 import { useMinistryPeople } from "../../../composables/ministry/useMinistryPeople";

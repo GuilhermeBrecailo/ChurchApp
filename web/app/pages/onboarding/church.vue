@@ -48,7 +48,7 @@
           color="primary"
           hide-details="auto"
           :disabled="loading"
-          :menu-props="{ maxHeight: 280 }"
+          :menu-props="selectMenuProps"
         />
       </div>
 
@@ -86,6 +86,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
 import { Church } from "lucide-vue-next";
+import { selectMenuProps } from "../../utils/selectMenuProps";
 import { useAuth } from "../../../composables/useAuth";
 import { useChurch } from "../../../composables/useChurch";
 

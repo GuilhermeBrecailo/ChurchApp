@@ -613,6 +613,8 @@ h1.text-h5 {
 .v-overlay-container .v-list {
   padding: 6px;
   color: var(--app-color-text);
+  /* Chegou ao fim da lista no celular: não arrasta a tela/folha de trás. */
+  overscroll-behavior: contain;
 }
 
 .v-overlay-container .v-list-item {
@@ -2029,4 +2031,12 @@ button.v-chip {
 /* Seta de voltar na cor de destaque (vence a regra dos ícones cinza). */
 .ui-page-header-back.v-btn.v-btn--icon.v-btn--variant-text {
   color: var(--app-color-accent) !important;
+}
+
+/* Select aberto no celular: o plugin selectMenuViewport.client.ts mede o maior
+   lado livre ao redor do campo (acima/abaixo, descontando o teclado) e limita a
+   lista a ele. Sem o limite o Vuetify empurra a lista por cima do campo. */
+html.app-select-menu-limited
+  :is(.v-select__content, .v-autocomplete__content, .v-combobox__content, .scale-select-menu) {
+  max-height: var(--app-select-menu-max) !important;
 }

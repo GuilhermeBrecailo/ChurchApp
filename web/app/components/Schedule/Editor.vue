@@ -419,6 +419,7 @@ import {
 import { getScheduleCultOptions, getScheduleCultResolution } from "../../utils/scaleSchedule";
 import { getSongCreationPrefill, mergeCreatedSongIntoSelection } from "../../utils/songPicker";
 import type { ApiSchedule } from "../../utils/scheduleView";
+import { selectMenuProps } from "../../utils/selectMenuProps";
 import { songKeyLabel } from "../../../composables/useSongChords";
 import type {
   ChurchDepartment,
@@ -460,6 +461,7 @@ const { isDark } = useThemeMode();
 // scrollStrategy "block": com o menu aberto a tela não rola, então ele fica preso
 // embaixo do campo (antes, rolar a tela deixava o menu para trás).
 const scaleSelectMenuProps = {
+  ...selectMenuProps,
   attach: "body",
   contentClass: "scale-select-menu",
   maxHeight: 320,
