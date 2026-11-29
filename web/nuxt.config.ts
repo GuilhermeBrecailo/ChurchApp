@@ -1,6 +1,7 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import { createRequire } from "node:module";
 import deferVuetifyMdiStyles from "./modules/deferVuetifyMdiStyles";
+import { selectMenuProps } from "./app/utils/selectMenuProps";
 
 const require = createRequire(import.meta.url);
 
@@ -188,6 +189,14 @@ export default defineNuxtConfig({
         fallback: "en",
       },
       localeMessages: ["pt"],
+      // Menus de select no celular (ver app/utils/selectMenuProps.ts). Quem
+      // passa :menu-props próprio substitui este objeto, então os que passam
+      // espalham selectMenuProps também.
+      defaults: {
+        VSelect: { menuProps: selectMenuProps },
+        VAutocomplete: { menuProps: selectMenuProps },
+        VCombobox: { menuProps: selectMenuProps },
+      },
       theme: {
         defaultTheme: "light",
         themes: {

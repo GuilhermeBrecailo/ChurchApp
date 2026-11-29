@@ -31,7 +31,7 @@
           hide-details
           :loading="people.isLoading.value"
           :disabled="people.isAdding.value"
-          :menu-props="{ maxHeight: 280 }"
+          :menu-props="selectMenuProps"
         >
           <!-- Sem opção: diz o motivo (já está aqui, ou não tem conta no app). -->
           <template #no-data>
@@ -191,6 +191,7 @@
  * ministérios e assistente) e na aba Pessoas do ministério.
  */
 import { computed, ref, watch } from "vue";
+import { selectMenuProps } from "../../utils/selectMenuProps";
 import { Plus, UserMinus, UserPlus, Users } from "lucide-vue-next";
 import type { DepartmentMember } from "../../../composables/useDepartments";
 import { useMinistryPeople } from "../../../composables/ministry/useMinistryPeople";
