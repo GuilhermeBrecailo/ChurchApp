@@ -854,7 +854,8 @@ watch(slug, (nextSlug, previousSlug) => {
   align-items: baseline;
   display: grid;
   gap: 14px;
-  grid-template-columns: 88px minmax(0, 1fr) 44px;
+  /* max-content: a hora em mono grande passa de 88px e invadia o nome do culto */
+  grid-template-columns: max-content minmax(0, 1fr) auto;
   min-height: 44px;
 }
 
@@ -1320,7 +1321,7 @@ watch(slug, (nextSlug, previousSlug) => {
   }
 
   .schedule-board-row {
-    grid-template-columns: 82px minmax(0, 1fr) 38px;
+    grid-template-columns: max-content minmax(0, 1fr) auto;
     gap: 10px;
   }
 }
