@@ -7,6 +7,10 @@ services:
     volumes:
       - ./api:/usr/src/app
       - api_node_modules:/usr/src/app/node_modules
+      # Arquivos enviados (logos, fotos, PDFs, videos de ajuda). O deploy clona
+      # a main de novo, entao sem este volume tudo em ./api/uploads sumia a
+      # cada deploy.
+      - api_uploads:/usr/src/app/uploads
     environment:
       - DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}?schema=public
       - NODE_ENV=${NODE_ENV}
@@ -141,3 +145,4 @@ volumes:
   pgdata:
   keycloak_pgdata:
   api_node_modules:
+  api_uploads:
