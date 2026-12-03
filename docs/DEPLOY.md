@@ -19,6 +19,12 @@ Projeto compose na VPS: `churchapp-staging` (nome legado; e o que serve
 `/var/log/platform-autodeploy/autodeploy.log`. Estado:
 `/var/lib/platform-autodeploy/churchapp.json`.
 
+Uploads (logos, fotos, PDFs, videos de ajuda) ficam no volume nomeado
+`api_uploads` (na VPS: `churchapp-staging_api_uploads`), montado em
+`/usr/src/app/uploads`. Como o deploy clona a `main` de novo, sem esse volume
+os arquivos ficariam dentro do clone e sumiriam no deploy seguinte. Nao remova
+o volume (`docker compose down -v` apaga todos os uploads).
+
 ## Segredo do GitHub
 
 `VPS_SSH_KEY`: chave privada ED25519 dedicada ao deploy. No `authorized_keys` da
