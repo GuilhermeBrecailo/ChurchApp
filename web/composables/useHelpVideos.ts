@@ -13,9 +13,12 @@ export interface PageHelpStep {
 }
 
 export interface PageHelpVideo {
+  id: string;
   pageKey: string;
   label: string;
   description?: string | null;
+  topic?: string | null;
+  sortOrder?: number;
   contentType: HelpContentType;
   videoUrl?: string | null;
   steps?: PageHelpStep[] | null;
@@ -129,9 +132,12 @@ export const useHelpVideos = () => {
 
   const saveHelpVideo = async (
     payload: {
+      id?: string;
       pageKey: string;
       label: string;
       description?: string;
+      topic?: string;
+      sortOrder?: number;
       contentType: HelpContentType;
       videoUrl?: string;
       steps?: PageHelpStep[];
@@ -143,9 +149,8 @@ export const useHelpVideos = () => {
     );
 
     if (!result.error && result.data) {
-      const existing = helpVideos.value.filter(
-        (video) => video?.pageKey !== payload.pageKey,
-      );
+      const savedId = result.data.id;
+      const existing = helpVideos.value.filter((video) => video?.id !== savedId);
       helpVideos.value = normalizeHelpVideos([...existing, result.data]);
     }
 
@@ -153,24 +158,33 @@ export const useHelpVideos = () => {
   };
 
   const removeHelpVideo = async (
-    pageKey: string,
+    id: string,
   ): Promise<ApiResponse<{ success: boolean }>> => {
     const result = await $customFetch<{ success: boolean }>(
-      `${config.public.URL_BACKEND}/api/help-videos?pageKey=${encodeURIComponent(pageKey)}`,
+      `${config.public.URL_BACKEND}/api/help-videos?id=${encodeURIComponent(id)}`,
       { method: "DELETE", headers: authOnlyHeaders() },
     );
 
     if (!result.error) {
       helpVideos.value = helpVideos.value.filter(
-        (video) => video?.pageKey !== pageKey,
+        (video) => video?.id !== id,
       );
     }
 
     return result;
   };
 
-  const getHelpVideo = (pageKey: string) =>
-    (helpVideos.value ?? []).find((video) => video?.pageKey === pageKey) ?? null;
+  // Tutoriais de uma tela, na ordem definida no admin.
+  const getHelpVideos = (pageKey: string) =>
+    (helpVideos.value ?? [])
+      .filter((video) => video?.pageKey === pageKey)
+      .sort(
+        (first, second) =>
+          (first.sortOrder ?? 0) - (second.sortOrder ?? 0) ||
+          String(first.updatedAt).localeCompare(String(second.updatedAt)),
+      );
+
+  const getHelpVideo = (pageKey: string) => getHelpVideos(pageKey)[0] ?? null;
 
   return {
     helpVideos,
@@ -181,6 +195,7 @@ export const useHelpVideos = () => {
     uploadHelpImage,
     saveHelpVideo,
     removeHelpVideo,
+    getHelpVideos,
     getHelpVideo,
   };
 };

@@ -161,7 +161,10 @@ export default defineHandlers((r) => {
 
   // Vídeos de ajuda por página: a demo não tem nenhum cadastrado.
   r.get("/api/help-videos", () => []);
-  r.put("/api/help-videos", (ctx) => ({ ...(ctx.body ?? {}), updatedAt: ctx.now.toISOString() }));
+  r.put("/api/help-videos", (ctx) => {
+    const body = (ctx.body ?? {}) as { id?: string };
+    return { ...body, id: body.id || `demo-help-${Date.now()}`, updatedAt: ctx.now.toISOString() };
+  });
   r.delete("/api/help-videos", () => ({ success: true }));
   r.post("/api/help-videos/upload", async (ctx) => uploadedFile(ctx.body));
   r.post("/api/help-videos/upload-image", async (ctx) => uploadedFile(ctx.body));

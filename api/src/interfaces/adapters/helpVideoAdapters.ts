@@ -34,9 +34,13 @@ const helpStepSchema = z.object({
 
 const upsertHelpVideoSchema = z
   .object({
+    // Sem id cria um tutorial novo na tela; com id atualiza aquele tutorial.
+    id: z.string().trim().min(1).optional().nullable(),
     pageKey: z.string().trim().min(1, "Pagina e obrigatoria"),
     label: z.string().trim().min(1, "Titulo e obrigatorio"),
     description: z.string().trim().max(500).optional().nullable(),
+    topic: z.string().trim().max(60).optional().nullable(),
+    sortOrder: z.number().int().min(0).max(999).optional().default(0),
     contentType: z.enum(["VIDEO", "STEPS"]).default("VIDEO"),
     videoUrl: z.string().trim().min(1).optional().nullable(),
     steps: z.array(helpStepSchema).optional().nullable(),
@@ -92,21 +96,41 @@ function buildUploadBaseUrl(request: FastifyRequest) {
   return baseUrl.replace(/\/$/, "");
 }
 
+type PageHelpVideoRow = {
+  id: string;
+  pageKey: string;
+  label: string;
+  description: string | null;
+  topic: string | null;
+  sortOrder: number;
+  contentType: string;
+  videoUrl: string | null;
+  steps: Prisma.JsonValue | null;
+  updatedAt: Date;
+};
+
+function toHelpVideoDto(video: PageHelpVideoRow) {
+  return {
+    id: video.id,
+    pageKey: video.pageKey,
+    label: video.label,
+    description: video.description,
+    topic: video.topic,
+    sortOrder: video.sortOrder,
+    contentType: video.contentType,
+    videoUrl: video.videoUrl,
+    steps: video.steps,
+    updatedAt: video.updatedAt,
+  };
+}
+
 export class HelpVideoAdapters {
   async list() {
     const videos = await $prismaClient.pageHelpVideo.findMany({
-      orderBy: { pageKey: "asc" },
+      orderBy: [{ pageKey: "asc" }, { sortOrder: "asc" }, { updatedAt: "asc" }],
     });
 
-    return videos.map((video) => ({
-      pageKey: video.pageKey,
-      label: video.label,
-      description: video.description,
-      contentType: video.contentType,
-      videoUrl: video.videoUrl,
-      steps: video.steps,
-      updatedAt: video.updatedAt,
-    }));
+    return videos.map(toHelpVideoDto);
   }
 
   async upsert(request: FastifyRequest) {
@@ -120,26 +144,28 @@ export class HelpVideoAdapters {
     const data = {
       label: body.label,
       description: body.description ?? null,
+      topic: body.topic?.trim() || null,
+      sortOrder: body.sortOrder,
       contentType: body.contentType,
       videoUrl: body.contentType === "VIDEO" ? body.videoUrl ?? null : null,
       steps: sortedSteps ? (sortedSteps as Prisma.InputJsonValue) : Prisma.DbNull,
     };
 
-    const video = await $prismaClient.pageHelpVideo.upsert({
-      where: { pageKey: body.pageKey },
-      update: data,
-      create: { pageKey: body.pageKey, ...data },
-    });
+    if (body.id) {
+      const existing = await $prismaClient.pageHelpVideo.findUnique({ where: { id: body.id } });
+      if (!existing) throw new DomainError("Tutorial nao encontrado");
 
-    return {
-      pageKey: video.pageKey,
-      label: video.label,
-      description: video.description,
-      contentType: video.contentType,
-      videoUrl: video.videoUrl,
-      steps: video.steps,
-      updatedAt: video.updatedAt,
-    };
+      const video = await $prismaClient.pageHelpVideo.update({
+        where: { id: body.id },
+        data: { pageKey: body.pageKey, ...data },
+      });
+      return toHelpVideoDto(video);
+    }
+
+    const video = await $prismaClient.pageHelpVideo.create({
+      data: { pageKey: body.pageKey, ...data },
+    });
+    return toHelpVideoDto(video);
   }
 
   async uploadVideo(request: FastifyRequest) {
@@ -252,13 +278,13 @@ export class HelpVideoAdapters {
 
   async remove(request: FastifyRequest) {
     await assertCanManageHelpVideos(request);
-    const { pageKey } = request.query as { pageKey?: string };
+    const { id } = request.query as { id?: string };
 
-    if (!pageKey) {
-      throw new DomainError("Pagina nao informada");
+    if (!id?.trim()) {
+      throw new DomainError("Tutorial nao informado");
     }
 
-    await $prismaClient.pageHelpVideo.deleteMany({ where: { pageKey } });
+    await $prismaClient.pageHelpVideo.deleteMany({ where: { id } });
 
     return { success: true };
   }

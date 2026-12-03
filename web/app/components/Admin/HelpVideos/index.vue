@@ -6,7 +6,7 @@
           Tutoriais de ajuda
         </h2>
         <p class="text-body-2 text-grey-darken-1 mb-0">
-          Escolha uma tela, defina título e descrição, e envie um vídeo ou um passo a passo com imagem e texto. Aparece dentro do modal de ajuda (o ícone "?") daquela tela.
+          Escolha uma tela e cadastre quantos tutoriais quiser: vídeo ou passo a passo com imagem e texto. No botão "Ajuda" da tela eles aparecem agrupados por tópico, na ordem definida aqui.
         </p>
       </div>
     </div>
@@ -37,15 +37,18 @@
       <div class="help-video-table" role="table" aria-label="Tutoriais de ajuda cadastrados">
         <div class="help-video-row help-video-row-head" role="row">
           <span role="columnheader">Tela</span>
-          <span role="columnheader">Título</span>
+          <span role="columnheader">Tutorial</span>
           <span role="columnheader">Tipo</span>
           <span role="columnheader">Atualizado</span>
           <span role="columnheader" class="text-right">Ações</span>
         </div>
 
-        <div v-for="row in configuredEntries" :key="row.pageKey" class="help-video-row" role="row">
+        <div v-for="row in configuredEntries" :key="row.entry.id" class="help-video-row" role="row">
           <span role="cell" class="font-weight-medium text-grey-darken-4">{{ row.label }}</span>
-          <span role="cell" class="text-grey-darken-2">{{ row.entry.label }}</span>
+          <span role="cell" class="text-grey-darken-2">
+            {{ row.entry.label }}
+            <span v-if="row.entry.topic" class="d-block text-caption text-grey-darken-1">{{ row.entry.topic }}</span>
+          </span>
           <span role="cell">
             <v-chip
               size="x-small"
@@ -62,8 +65,8 @@
               variant="text"
               color="primary"
               size="small"
-              :aria-label="`Editar tutorial de ${row.label}`"
-              @click="selectPage(row.pageKey)"
+              :aria-label="`Editar tutorial ${row.entry.label}`"
+              @click="selectEntry(row.pageKey, row.entry.id)"
             >
               <Pencil size="16" />
             </v-btn>
@@ -73,8 +76,8 @@
               color="red-darken-2"
               size="small"
               :disabled="isSaving"
-              :aria-label="`Remover tutorial de ${row.label}`"
-              @click="handleRemovePage(row.pageKey)"
+              :aria-label="`Remover tutorial ${row.entry.label}`"
+              @click="handleRemoveEntry(row.entry.id)"
             >
               <Trash2 size="16" />
             </v-btn>
@@ -95,6 +98,7 @@
       
       hide-details="auto"
       class="admin-input mb-4"
+      @update:model-value="editingId = null"
     >
       <template #item="{ props: itemProps, item }">
         <v-list-item v-bind="itemProps">
@@ -102,9 +106,9 @@
             <v-chip
               size="small"
               variant="tonal"
-              :color="hasEntryForSelectItem(item) ? 'green-darken-2' : 'grey-darken-1'"
+              :color="countForSelectItem(item) ? 'green-darken-2' : 'grey-darken-1'"
             >
-              {{ hasEntryForSelectItem(item) ? "Configurado" : "Sem tutorial" }}
+              {{ countLabel(countForSelectItem(item)) }}
             </v-chip>
           </template>
         </v-list-item>
@@ -112,9 +116,79 @@
     </v-select>
 
     <v-card
+      v-if="selectedPage && pageEntries.length"
+      class="help-video-page-list app-surface mb-4 border-subtle"
+    >
+      <h3 class="text-body-2 font-weight-bold text-grey-darken-4 mb-2">
+        Tutoriais de {{ selectedPage.label }}
+      </h3>
+      <ol class="help-video-page-items">
+        <li
+          v-for="(entry, index) in pageEntries"
+          :key="entry.id"
+          class="help-video-page-item"
+          :class="{ 'help-video-page-item--active': entry.id === editingId }"
+        >
+          <span class="min-w-0">
+            <span class="d-block font-weight-medium text-grey-darken-4">{{ entry.label }}</span>
+            <span class="d-block text-caption text-grey-darken-1">
+              {{ entry.topic || "Sem tópico" }} · {{ entry.contentType === "STEPS" ? "Imagem+texto" : "Vídeo" }}
+            </span>
+          </span>
+          <span class="help-video-actions">
+            <v-btn
+              icon
+              variant="text"
+              size="small"
+              :disabled="index === 0 || isSaving"
+              :aria-label="`Subir ${entry.label} na lista`"
+              @click="moveEntry(index, -1)"
+            >
+              <ChevronUp size="16" />
+            </v-btn>
+            <v-btn
+              icon
+              variant="text"
+              size="small"
+              :disabled="index === pageEntries.length - 1 || isSaving"
+              :aria-label="`Descer ${entry.label} na lista`"
+              @click="moveEntry(index, 1)"
+            >
+              <ChevronDown size="16" />
+            </v-btn>
+            <v-btn
+              icon
+              variant="text"
+              color="primary"
+              size="small"
+              :aria-label="`Editar tutorial ${entry.label}`"
+              @click="editingId = entry.id"
+            >
+              <Pencil size="16" />
+            </v-btn>
+          </span>
+        </li>
+      </ol>
+      <v-btn
+        variant="tonal"
+        color="primary"
+        size="small"
+        class="text-none mt-2"
+        :disabled="isSaving || !editingId"
+        @click="editingId = null"
+      >
+        <Plus size="15" class="mr-1" /> Novo tutorial nesta tela
+      </v-btn>
+    </v-card>
+
+    <v-card
       v-if="selectedPage"
       class="help-video-form app-surface rounded-xl pa-4 border-subtle"
     >
+      <p class="text-body-2 font-weight-bold text-grey-darken-4 mb-3">
+        {{ currentEntry ? `Editando: ${currentEntry.label}` : "Novo tutorial" }}
+      </p>
+
       <v-text-field
         v-model="draft.title"
         label="Título"
@@ -138,6 +212,20 @@
         auto-grow
         hide-details="auto"
         class="admin-input mb-3"
+        :disabled="isSaving"
+      />
+
+      <v-combobox
+        v-model="draft.topic"
+        :items="pageTopics"
+        label="Tópico (opcional)"
+        hint="Agrupa os tutoriais no Ajuda. Ex.: Para o líder, Para quem serve."
+        persistent-hint
+        variant="outlined"
+        density="comfortable"
+        color="primary"
+        hide-details="auto"
+        class="admin-input mb-4"
         :disabled="isSaving"
       />
 
@@ -355,11 +443,13 @@ const {
   uploadHelpImage,
   saveHelpVideo,
   removeHelpVideo,
-  getHelpVideo,
+  getHelpVideos,
 } = useHelpVideos();
 
 const pageSelectItems = HELP_PAGES;
 const selectedPageKey = ref<string | null>(null);
+// null = cadastrando um tutorial novo na tela escolhida.
+const editingId = ref<string | null>(null);
 const isSaving = ref(false);
 const formError = ref("");
 
@@ -369,12 +459,14 @@ type DraftStep = PageHelpStep & { localId: number; uploading?: boolean };
 const draft = reactive<{
   title: string;
   description: string;
+  topic: string | null;
   contentType: HelpContentType;
   file: File | null;
   steps: DraftStep[];
 }>({
   title: "",
   description: "",
+  topic: null,
   contentType: "STEPS",
   file: null,
   steps: [],
@@ -385,18 +477,23 @@ const stepFileInputs = ref<Record<number, HTMLInputElement | null>>({});
 const selectedPage = computed(
   () => pageSelectItems.find((page) => page.pageKey === selectedPageKey.value) ?? null,
 );
-const currentEntry = computed(() =>
-  selectedPageKey.value ? getHelpVideo(selectedPageKey.value) : null,
+const pageEntries = computed(() =>
+  selectedPageKey.value ? getHelpVideos(selectedPageKey.value) : [],
 );
+const currentEntry = computed(
+  () => pageEntries.value.find((entry) => entry.id === editingId.value) ?? null,
+);
+const pageTopics = computed(() => [
+  ...new Set(pageEntries.value.map((entry) => entry.topic?.trim()).filter(Boolean) as string[]),
+]);
 
 const configuredEntries = computed(() =>
   pageSelectItems
-    .map((page) => ({ ...page, entry: getHelpVideo(page.pageKey) }))
-    .filter((row): row is HelpPage & { entry: PageHelpVideo } => Boolean(row.entry))
-    .sort((a, b) => a.label.localeCompare(b.label, "pt-BR")),
-);
-const configuredPageKeys = computed(
-  () => new Set(configuredEntries.value.map((row) => row.pageKey)),
+    .slice()
+    .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"))
+    .flatMap((page) =>
+      getHelpVideos(page.pageKey).map((entry): HelpPage & { entry: PageHelpVideo } => ({ ...page, entry })),
+    ),
 );
 const previewVideoUrl = computed(
   () => localPreviewUrl.value || currentEntry.value?.videoUrl || "",
@@ -417,10 +514,13 @@ const getSelectItemPageKey = (item: HelpSelectItem) => {
   return typeof item.value === "string" ? item.value : "";
 };
 
-const hasEntryForSelectItem = (item: HelpSelectItem) => {
+const countForSelectItem = (item: HelpSelectItem) => {
   const pageKey = getSelectItemPageKey(item);
-  return Boolean(pageKey && configuredPageKeys.value.has(pageKey));
+  return pageKey ? getHelpVideos(pageKey).length : 0;
 };
+
+const countLabel = (count: number) =>
+  count === 0 ? "Sem tutorial" : count === 1 ? "1 tutorial" : `${count} tutoriais`;
 
 const canSave = computed(() => {
   if (!draft.title.trim() || isSaving.value) return false;
@@ -442,6 +542,7 @@ const syncDraftFromSelection = () => {
   const existing = currentEntry.value;
   draft.title = existing?.label ?? "";
   draft.description = existing?.description ?? "";
+  draft.topic = existing?.topic ?? null;
   draft.contentType = existing?.contentType ?? "STEPS";
   draft.file = null;
   draft.steps = existing?.steps?.length
@@ -453,7 +554,7 @@ const syncDraftFromSelection = () => {
   formError.value = "";
 };
 
-watch(selectedPageKey, syncDraftFromSelection);
+watch([selectedPageKey, editingId], syncDraftFromSelection);
 
 const clearLocalPreviewUrl = () => {
   if (localPreviewUrl.value && typeof URL !== "undefined") {
@@ -533,6 +634,53 @@ const onStepFileChange = async (event: Event, index: number) => {
   }
 };
 
+// Campos comuns: novo tutorial entra no fim da lista da tela.
+const commonPayload = (title: string) => ({
+  id: currentEntry.value?.id,
+  pageKey: selectedPageKey.value as string,
+  label: title,
+  description: draft.description.trim() || undefined,
+  topic: draft.topic?.trim() || undefined,
+  sortOrder:
+    currentEntry.value?.sortOrder ??
+    pageEntries.value.reduce((max, entry) => Math.max(max, (entry.sortOrder ?? 0) + 1), 0),
+});
+
+const entryPayload = (entry: PageHelpVideo, sortOrder: number) => ({
+  id: entry.id,
+  pageKey: entry.pageKey,
+  label: entry.label,
+  description: entry.description ?? undefined,
+  topic: entry.topic ?? undefined,
+  sortOrder,
+  contentType: entry.contentType,
+  videoUrl: entry.videoUrl ?? undefined,
+  steps: entry.steps ?? undefined,
+});
+
+const moveEntry = async (index: number, direction: -1 | 1) => {
+  const ordered = pageEntries.value.slice();
+  const target = index + direction;
+  if (target < 0 || target >= ordered.length) return;
+  const [moved] = ordered.splice(index, 1);
+  ordered.splice(target, 0, moved);
+
+  isSaving.value = true;
+  formError.value = "";
+  try {
+    for (const [position, entry] of ordered.entries()) {
+      if ((entry.sortOrder ?? 0) === position) continue;
+      const result = await saveHelpVideo(entryPayload(entry, position));
+      if (result.error) {
+        formError.value = result.error;
+        return;
+      }
+    }
+  } finally {
+    isSaving.value = false;
+  }
+};
+
 const handleSave = async () => {
   if (!selectedPage.value) return;
   const title = draft.title.trim();
@@ -560,19 +708,18 @@ const handleSave = async () => {
       }
 
       const saveResult = await saveHelpVideo({
-        pageKey: selectedPage.value.pageKey,
-        label: title,
-        description: draft.description.trim() || undefined,
+        ...commonPayload(title),
         contentType: "VIDEO",
         videoUrl,
       });
 
-      if (saveResult.error) {
-        formError.value = saveResult.error;
+      if (saveResult.error || !saveResult.data) {
+        formError.value = saveResult.error || "Falha ao salvar o tutorial";
         return;
       }
 
       draft.file = null;
+      editingId.value = saveResult.data.id;
       return;
     }
 
@@ -591,39 +738,40 @@ const handleSave = async () => {
     }
 
     const saveResult = await saveHelpVideo({
-      pageKey: selectedPage.value.pageKey,
-      label: title,
-      description: draft.description.trim() || undefined,
+      ...commonPayload(title),
       contentType: "STEPS",
       steps: validSteps,
     });
 
-    if (saveResult.error) {
-      formError.value = saveResult.error;
+    if (saveResult.error || !saveResult.data) {
+      formError.value = saveResult.error || "Falha ao salvar o tutorial";
+      return;
     }
+    editingId.value = saveResult.data.id;
   } finally {
     isSaving.value = false;
   }
 };
 
-const selectPage = (pageKey: string) => {
+const selectEntry = (pageKey: string, id: string) => {
   selectedPageKey.value = pageKey;
+  editingId.value = id;
 };
 
-const handleRemovePage = async (pageKey: string) => {
-  if (!pageKey) return;
+const handleRemoveEntry = async (id: string) => {
+  if (!id) return;
 
   isSaving.value = true;
   formError.value = "";
 
   try {
-    const result = await removeHelpVideo(pageKey);
+    const result = await removeHelpVideo(id);
     if (result.error) {
       formError.value = result.error;
       return;
     }
-    if (selectedPageKey.value === pageKey) {
-      syncDraftFromSelection();
+    if (editingId.value === id) {
+      editingId.value = null;
     }
   } finally {
     isSaving.value = false;
@@ -631,8 +779,8 @@ const handleRemovePage = async (pageKey: string) => {
 };
 
 const handleRemove = async () => {
-  if (!selectedPage.value) return;
-  await handleRemovePage(selectedPage.value.pageKey);
+  if (!currentEntry.value) return;
+  await handleRemoveEntry(currentEntry.value.id);
 };
 </script>
 
@@ -697,6 +845,34 @@ const handleRemove = async () => {
 
 .help-video-form {
   max-width: 520px;
+}
+
+.help-video-page-list {
+  max-width: 520px;
+  padding: 14px 16px;
+  border-radius: 8px;
+}
+
+.help-video-page-items {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-video-page-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 0.86rem;
+}
+
+.help-video-page-item--active {
+  background: var(--app-color-accent-tint);
 }
 
 .help-video-preview {

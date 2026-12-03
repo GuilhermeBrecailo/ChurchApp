@@ -37,7 +37,49 @@
           </v-btn>
         </div>
 
-        <div v-if="helpEntry && helpEntry.contentType === 'STEPS'" class="page-help-steps-wrap">
+        <!-- Vários tutoriais na tela: lista agrupada por tópico. -->
+        <div v-if="showList" class="page-help-list">
+          <section
+            v-for="group in topicGroups"
+            :key="group.topic"
+            class="page-help-topic"
+            :aria-label="group.topic"
+          >
+            <h3 v-if="showTopicHeaders" class="page-help-topic-title">{{ group.topic }}</h3>
+            <button
+              v-for="entry in group.entries"
+              :key="entry.id"
+              type="button"
+              class="page-help-video-card page-help-list-item"
+              :aria-label="`${entry.contentType === 'STEPS' ? 'Ver passo a passo' : 'Assistir vídeo'}: ${entry.label}`"
+              @click="openEntry(entry.id)"
+            >
+              <span class="page-help-video-play">
+                <ListOrdered v-if="entry.contentType === 'STEPS'" size="17" aria-hidden="true" />
+                <Play v-else size="18" aria-hidden="true" />
+              </span>
+              <span class="min-w-0">
+                <span class="page-help-card-title d-block mb-1">{{ entry.label }}</span>
+                <span v-if="entry.description" class="page-help-card-desc d-block">
+                  {{ entry.description }}
+                </span>
+              </span>
+            </button>
+          </section>
+        </div>
+
+        <template v-else-if="helpEntry">
+          <button
+            v-if="entries.length > 1"
+            type="button"
+            class="page-help-back"
+            @click="backToList"
+          >
+            <ChevronLeft size="18" aria-hidden="true" />
+            Voltar para a lista
+          </button>
+
+        <div v-if="helpEntry.contentType === 'STEPS'" class="page-help-steps-wrap">
           <div class="page-help-steps-intro">
             <h3 class="page-help-card-title mb-1">{{ helpEntry.label }}</h3>
             <p v-if="helpEntry.description" class="page-help-card-desc mb-0">
@@ -96,7 +138,7 @@
           </div>
         </div>
 
-        <div v-else-if="helpEntry && helpEntry.videoUrl" class="page-help-video-wrap">
+        <div v-else-if="helpEntry.videoUrl" class="page-help-video-wrap">
           <div
             v-if="!videoOpen"
             class="page-help-video-card"
@@ -117,14 +159,19 @@
               </p>
             </div>
           </div>
+          <h3 v-if="videoOpen && entries.length > 1" class="page-help-card-title mb-2">
+            {{ helpEntry.label }}
+          </h3>
           <video
-            v-else
+            v-if="videoOpen"
+            :key="helpEntry.id"
             class="page-help-video"
             :src="helpEntry.videoUrl"
             controls
             autoplay
           />
         </div>
+        </template>
 
         <div v-else-if="loading" class="page-help-empty">
           <v-progress-circular indeterminate color="primary" size="22" width="2" />
@@ -160,7 +207,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { ChevronLeft, ChevronRight, HelpCircle, ImageOff, MessageCircle, Play, VideoOff, X } from "lucide-vue-next";
+import { ChevronLeft, ChevronRight, HelpCircle, ImageOff, ListOrdered, MessageCircle, Play, VideoOff, X } from "lucide-vue-next";
 import { useRoute } from "#app";
 import { useHelpVideos } from "../../../composables/useHelpVideos";
 
@@ -171,8 +218,9 @@ const props = defineProps<{
 const isOpen = ref(false);
 const videoOpen = ref(false);
 const stepIndex = ref(0);
+const selectedId = ref<string | null>(null);
 const route = useRoute();
-const { helpVideos, loading, loadHelpVideos, getHelpVideo } = useHelpVideos();
+const { helpVideos, loading, loadHelpVideos, getHelpVideos } = useHelpVideos();
 
 onMounted(() => {
   if (!helpVideos.value.length && !loading.value) {
@@ -181,10 +229,49 @@ onMounted(() => {
 });
 
 watch(isOpen, (open) => {
-  if (!open) videoOpen.value = false;
+  if (!open) {
+    videoOpen.value = false;
+    selectedId.value = null;
+  }
 });
 
-const helpEntry = computed(() => getHelpVideo(route.path));
+const entries = computed(() => getHelpVideos(route.path));
+
+// Um tutorial só: abre direto, como sempre foi. Vários: lista por tópico.
+const helpEntry = computed(() =>
+  entries.value.length === 1
+    ? entries.value[0]
+    : entries.value.find((entry) => entry.id === selectedId.value) ?? null,
+);
+const showList = computed(() => entries.value.length > 1 && !helpEntry.value);
+
+const GENERAL_TOPIC = "Geral";
+const topicGroups = computed(() => {
+  const groups = new Map<string, typeof entries.value>();
+  for (const entry of entries.value) {
+    const topic = entry.topic?.trim() || GENERAL_TOPIC;
+    groups.set(topic, [...(groups.get(topic) ?? []), entry]);
+  }
+  return [...groups.entries()]
+    .map(([topic, items]) => ({ topic, entries: items }))
+    .sort((first, second) =>
+      first.topic === GENERAL_TOPIC ? -1 : second.topic === GENERAL_TOPIC ? 1 : 0,
+    );
+});
+// Sem tópico nenhum definido, não mostra o título "Geral" à toa.
+const showTopicHeaders = computed(
+  () => topicGroups.value.length > 1 || topicGroups.value[0]?.topic !== GENERAL_TOPIC,
+);
+
+const openEntry = (id: string) => {
+  selectedId.value = id;
+  videoOpen.value = true;
+};
+
+const backToList = () => {
+  selectedId.value = null;
+  videoOpen.value = false;
+};
 const steps = computed(() =>
   helpEntry.value?.contentType === "STEPS" ? helpEntry.value.steps ?? [] : [],
 );
@@ -245,6 +332,54 @@ const whatsappHref = computed(() => {
 
 .page-help-video-wrap {
   padding: 14px 14px 0;
+}
+
+.page-help-list {
+  display: grid;
+  gap: 18px;
+  padding: 14px 14px 0;
+}
+
+.page-help-topic {
+  display: grid;
+  gap: 8px;
+}
+
+.page-help-topic-title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--app-color-text-muted);
+}
+
+.page-help-list-item {
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+
+.page-help-list-item:focus-visible,
+.page-help-back:focus-visible {
+  outline: none;
+  box-shadow: var(--app-focus-ring);
+}
+
+.page-help-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin: 8px 8px -8px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--app-color-accent);
+  font-size: 0.875rem;
+  font-weight: 700;
 }
 
 .page-help-steps-wrap {
@@ -400,7 +535,7 @@ const whatsappHref = computed(() => {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 0 14px 14px;
+  margin: 14px;
   padding: 14px;
   border: 1px solid var(--app-color-border);
   border-radius: 8px;
