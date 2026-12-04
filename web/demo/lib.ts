@@ -195,7 +195,7 @@ export function effectivePlan(church: DemoChurch) {
   if (
     church.subscriptionStatus === "TRIALING" &&
     church.trialEndsAt &&
-    new Date(church.trialEndsAt).getTime() > Date.now()
+    new Date(church.trialEndsAt).getTime() > storeNow().getTime()
   ) {
     return "PRO";
   }
