@@ -3,6 +3,7 @@ export type ServiceTimeOccurrenceInput = {
   label: string;
   weekday: number;
   time: string;
+  allDay?: boolean;
 };
 
 export type ServiceTimeOccurrence = ServiceTimeOccurrenceInput & {
@@ -36,7 +37,9 @@ export function calculateUpcomingServiceOccurrences(
       if (candidate.getDay() !== serviceTime.weekday) continue;
 
       candidate.setHours(hour, minute, 0, 0);
-      if (candidate < from || candidate > end) continue;
+      // Encontro do dia todo continua valendo ate o fim do dia.
+      const stillOpen = serviceTime.allDay ? candidate >= start : candidate >= from;
+      if (!stillOpen || candidate > end) continue;
 
       occurrences.push({
         ...serviceTime,

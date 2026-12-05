@@ -123,6 +123,7 @@ export class PublicChurchAdapters {
       label: item.label,
       weekday: item.weekday,
       time: item.time,
+      allDay: item.allDay,
       isActive: item.isActive,
     }));
 
@@ -178,6 +179,7 @@ export class PublicChurchAdapters {
       label: item.label,
       weekday: item.weekday,
       time: item.time,
+      allDay: item.allDay,
       isActive: item.isActive,
     }));
 

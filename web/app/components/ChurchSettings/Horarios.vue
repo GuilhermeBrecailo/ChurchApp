@@ -32,7 +32,7 @@
         <li v-for="time in sortedTimes" :key="time.id" class="service-row" :class="{ 'service-row--inactive': !time.isActive }">
           <div class="service-when">
             <span class="service-day">{{ weekdayName(time.weekday) }}</span>
-            <strong class="service-hour">{{ time.time }}</strong>
+            <strong class="service-hour">{{ serviceTimeHour(time) }}</strong>
           </div>
           <div class="service-copy">
             <span class="service-label">{{ time.label }}</span>
@@ -62,7 +62,7 @@
     <UtilsResponsiveOverlay v-model="isFormOpen" max-width="460" variant="form" scrollable>
       <UtilsOverlayCard
         :title="editingId ? 'Editar horário' : 'Novo horário'"
-        subtitle="Dia da semana, hora e nome do culto"
+        subtitle="Dia da semana, hora (ou o dia todo) e nome do culto"
         :icon="Clock"
         @close="isFormOpen = false"
       >
@@ -77,7 +77,21 @@
             color="primary"
             hide-details="auto"
           />
-          <v-text-field v-model="form.time" label="Hora" type="time" variant="outlined" color="primary" hide-details="auto" />
+          <v-switch
+            v-model="form.allDay"
+            color="primary"
+            hide-details
+            label="Sem horário fixo (o dia todo, como um relógio de oração)"
+          />
+          <v-text-field
+            v-if="!form.allDay"
+            v-model="form.time"
+            label="Hora"
+            type="time"
+            variant="outlined"
+            color="primary"
+            hide-details="auto"
+          />
           <v-text-field
             v-model="form.label"
             label="Nome do culto"
@@ -123,6 +137,7 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { Clock, Pencil, Plus, Trash2 } from "lucide-vue-next";
 import type { ServiceTime } from "../../../composables/useServiceTimes";
+import { serviceTimeHour } from "../../utils/serviceTimeDisplay";
 
 const { serviceTimes, loading, loadServiceTimes, createServiceTime, updateServiceTime, deleteServiceTime } =
   useServiceTimes();
@@ -147,31 +162,43 @@ const isFormOpen = ref(false);
 const editingId = ref("");
 const saving = ref(false);
 const formError = ref("");
-const form = reactive({ weekday: 0, time: "", label: "", isActive: true });
+const form = reactive({ weekday: 0, time: "", allDay: false, label: "", isActive: true });
 
 const openCreate = () => {
   editingId.value = "";
-  Object.assign(form, { weekday: 0, time: "", label: "", isActive: true });
+  Object.assign(form, { weekday: 0, time: "", allDay: false, label: "", isActive: true });
   formError.value = "";
   isFormOpen.value = true;
 };
 
 const openEdit = (time: ServiceTime) => {
   editingId.value = time.id;
-  Object.assign(form, { weekday: time.weekday, time: time.time, label: time.label, isActive: time.isActive });
+  Object.assign(form, {
+    weekday: time.weekday,
+    time: time.allDay ? "" : time.time,
+    allDay: Boolean(time.allDay),
+    label: time.label,
+    isActive: time.isActive,
+  });
   formError.value = "";
   isFormOpen.value = true;
 };
 
 const save = async () => {
   formError.value = "";
-  if (!form.label.trim() || !form.time) {
-    formError.value = "Informe o dia, a hora e o nome do culto.";
+  if (!form.label.trim() || (!form.allDay && !form.time)) {
+    formError.value = form.allDay ? "Informe o nome do culto." : "Informe o dia, a hora e o nome do culto.";
     return;
   }
 
   saving.value = true;
-  const payload = { label: form.label.trim(), weekday: Number(form.weekday), time: form.time, isActive: form.isActive };
+  const payload = {
+    label: form.label.trim(),
+    weekday: Number(form.weekday),
+    allDay: form.allDay,
+    ...(form.allDay ? {} : { time: form.time }),
+    isActive: form.isActive,
+  };
   const { data, error } = editingId.value
     ? await updateServiceTime(editingId.value, payload)
     : await createServiceTime(payload);
@@ -196,7 +223,7 @@ const deleteTarget = ref<ServiceTime | null>(null);
 const deleteMessage = computed(() => {
   const time = deleteTarget.value;
   if (!time) return "";
-  return `${weekdayName(time.weekday)} ${time.time} · ${time.label} sai da página pública, e as mensagens automáticas ligadas a este culto deixam de ser enviadas. Para só pausar, edite e desligue o culto.`;
+  return `${weekdayName(time.weekday)} ${serviceTimeHour(time)} · ${time.label} sai da página pública, e as mensagens automáticas ligadas a este culto deixam de ser enviadas. Para só pausar, edite e desligue o culto.`;
 });
 
 const askDelete = (time: ServiceTime) => {

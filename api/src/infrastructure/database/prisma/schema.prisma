@@ -499,6 +499,9 @@ model ServiceTime {
     label    String
     weekday  Int
     time     String
+    // Encontro sem horario fixo (ex.: relogio de oracao, cada um escolhe a
+    // hora). time fica "00:00" so para ordenar; a tela mostra "Dia todo".
+    allDay   Boolean @default(false)
     isActive Boolean @default(true)
 
     crunchId String

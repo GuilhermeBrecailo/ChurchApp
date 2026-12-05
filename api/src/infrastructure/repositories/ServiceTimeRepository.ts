@@ -4,7 +4,15 @@ import { IServiceTimeRepository } from "../../domain/repositories/IServiceTimeRe
 import { DomainError } from "../../domain/value-objects/utils/DomainError";
 
 export class ServiceTimeRepository implements IServiceTimeRepository {
-  private restore(row: { id: string; label: string; weekday: number; time: string; isActive: boolean; crunchId: string }) {
+  private restore(row: {
+    id: string;
+    label: string;
+    weekday: number;
+    time: string;
+    allDay: boolean;
+    isActive: boolean;
+    crunchId: string;
+  }) {
     return new ServiceTime(row);
   }
 
@@ -15,6 +23,7 @@ export class ServiceTimeRepository implements IServiceTimeRepository {
         label: serviceTime.label,
         weekday: serviceTime.weekday,
         time: serviceTime.time,
+        allDay: serviceTime.allDay,
         isActive: serviceTime.isActive,
         crunchId: serviceTime.crunchId,
       },
@@ -43,6 +52,7 @@ export class ServiceTimeRepository implements IServiceTimeRepository {
           label: serviceTime.label,
           weekday: serviceTime.weekday,
           time: serviceTime.time,
+          allDay: serviceTime.allDay,
           isActive: serviceTime.isActive,
         },
       });

@@ -103,6 +103,7 @@ export interface PublicServiceTime {
   label: string;
   weekday: number;
   time: string;
+  allDay?: boolean;
   isActive?: boolean;
 }
 
@@ -112,6 +113,7 @@ export interface PublicServiceOccurrence {
   label: string;
   weekday: number;
   time: string;
+  allDay?: boolean;
   startsAt?: string;
   date?: string;
 }

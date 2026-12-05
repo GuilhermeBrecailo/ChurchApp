@@ -89,7 +89,7 @@
                 tag="article"
                 class="schedule-board-row"
               >
-                <time>{{ occurrence.time }}</time>
+                <time :class="{ 'is-all-day': occurrence.allDay }">{{ serviceTimeHour(occurrence) }}</time>
                 <strong>{{ occurrence.label }}</strong>
                 <span>{{ weekdayLabel(occurrence.weekday) }}</span>
               </MotionStaggerItem>
@@ -326,7 +326,7 @@
                 class="footer-service"
               >
                 <span>{{ weekdayLabel(time.weekday) }}</span>
-                <strong>{{ time.time }}</strong>
+                <strong>{{ serviceTimeHour(time) }}</strong>
                 <em>{{ time.label }}</em>
               </div>
             </div>
@@ -376,6 +376,7 @@ import type { PublicAnnouncementKind, PublicServiceOccurrence } from "../../../c
 import { fontCssValue } from "../../../composables/useChurchAppearance";
 import { getInitials } from "../../utils/initials";
 import { buildWhatsAppLink, churchJoinHelpMessage } from "../../utils/supportContact";
+import { serviceTimeHour } from "../../utils/serviceTimeDisplay";
 
 definePageMeta({
   layout: "public",
@@ -484,6 +485,7 @@ const generatedOccurrences = computed<PublicServiceOccurrence[]>(() => {
             label: time.label,
             weekday: time.weekday,
             time: time.time,
+            allDay: time.allDay,
             startsAt: date.toISOString(),
           });
         }
@@ -854,7 +856,7 @@ watch(slug, (nextSlug, previousSlug) => {
   align-items: baseline;
   display: grid;
   gap: 14px;
-  grid-template-columns: 88px minmax(0, 1fr) 44px;
+  grid-template-columns: minmax(88px, max-content) minmax(0, 1fr) 44px;
   min-height: 44px;
 }
 
@@ -863,6 +865,11 @@ watch(slug, (nextSlug, previousSlug) => {
   font-size: clamp(1.55rem, 7vw, 2.25rem);
   font-weight: 700;
   line-height: 1;
+  white-space: nowrap;
+}
+
+.schedule-board-row time.is-all-day {
+  font-size: clamp(1rem, 4.2vw, 1.35rem);
 }
 
 .schedule-board-row strong {
@@ -1320,7 +1327,7 @@ watch(slug, (nextSlug, previousSlug) => {
   }
 
   .schedule-board-row {
-    grid-template-columns: 82px minmax(0, 1fr) 38px;
+    grid-template-columns: minmax(82px, max-content) minmax(0, 1fr) 38px;
     gap: 10px;
   }
 }

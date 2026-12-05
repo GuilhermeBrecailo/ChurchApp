@@ -32,7 +32,7 @@ export interface MessageRule {
   lastFiredAt: string | null;
   serviceTimeId: string;
   templateId: string;
-  serviceTime?: { id: string; label: string; weekday: number; time: string };
+  serviceTime?: { id: string; label: string; weekday: number; time: string; allDay?: boolean };
   template?: { id: string; name: string };
 }
 
