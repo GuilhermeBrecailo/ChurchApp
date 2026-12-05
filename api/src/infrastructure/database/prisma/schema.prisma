@@ -1105,6 +1105,9 @@ model MessageLog {
 
     templateId String?
     template   MessageTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+    // Nome do modelo no momento do envio. O templateId vira null quando o
+    // modelo e excluido, e sem esta copia o historico perdia o que foi enviado.
+    templateName String?
 
     // So preenchido quando audience === SELECTED - lista exata de
     // RosterMember escolhidos a mao nesse envio.

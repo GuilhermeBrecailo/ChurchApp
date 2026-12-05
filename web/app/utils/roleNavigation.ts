@@ -171,7 +171,9 @@ const MANAGEMENT_ITEMS: Record<string, ManagementItem> = {
     label: "Cultos",
     title: "Cultos",
     description: "Agenda de cultos, presença e público.",
-    route: "/cultos",
+    // Aponta direto para a aba (o /cultos so redireciona para ca): com a
+    // query, o menu acende "Cultos" e nao "Escalas".
+    route: "/scale?aba=cultos",
     icon: "cults",
   },
   communicate: {
