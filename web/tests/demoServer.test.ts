@@ -153,6 +153,21 @@ describe("demo server", () => {
     assert.equal(pendente.pendingChurches[0].name, "Igreja Batista Esperança");
   });
 
+  it("aceita encontro sem horário fixo (dia todo)", async () => {
+    const created = await data("POST", "/api/church/service-times", {
+      label: "Relógio de oração",
+      weekday: 2,
+      allDay: true,
+    });
+    assert.equal(created.allDay, true);
+    assert.equal(created.time, "00:00");
+
+    const list = await data("GET", "/api/church/service-times");
+    assert.ok(list.some((item: any) => item.id === created.id && item.allDay === true));
+
+    await assert.rejects(() => data("POST", "/api/church/service-times", { label: "Sem hora", weekday: 3 }));
+  });
+
   it("resetDemo volta aos dados de exemplo e salva no storage", async () => {
     await data("POST", "/api/church/announcements", { title: "Teste", body: "Corpo" });
     assert.ok(memory.has("churchapp-demo:db:esperanca"));

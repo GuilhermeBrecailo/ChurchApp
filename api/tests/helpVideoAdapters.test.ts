@@ -1,7 +1,9 @@
 const mockPrismaClient = {
   pageHelpVideo: {
     findMany: jest.fn(),
-    upsert: jest.fn(),
+    findUnique: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
     deleteMany: jest.fn(),
   },
 };
@@ -58,9 +60,12 @@ function makeRequest(options: {
 }
 
 const videoRow = {
+  id: "video-1",
   pageKey: "home",
   label: "Como usar o inicio",
   description: null,
+  topic: null,
+  sortOrder: 0,
   contentType: "VIDEO",
   videoUrl: "https://example.com/video.mp4",
   steps: null,
@@ -76,14 +81,16 @@ describe("HelpVideoAdapters", () => {
   });
 
   describe("list", () => {
-    it("lista os videos de ajuda ordenados por pagina", async () => {
+    it("lista os videos de ajuda ordenados por pagina e ordem", async () => {
       mockPrismaClient.pageHelpVideo.findMany.mockResolvedValue([videoRow]);
 
       const result = await adapters.list();
 
       expect(result).toEqual([videoRow]);
       expect(mockPrismaClient.pageHelpVideo.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ orderBy: { pageKey: "asc" } }),
+        expect.objectContaining({
+          orderBy: [{ pageKey: "asc" }, { sortOrder: "asc" }, { updatedAt: "asc" }],
+        }),
       );
     });
   });
@@ -114,8 +121,8 @@ describe("HelpVideoAdapters", () => {
       ).rejects.toThrow();
     });
 
-    it("cria/atualiza video ordenando os passos por order", async () => {
-      mockPrismaClient.pageHelpVideo.upsert.mockResolvedValue({
+    it("cria tutorial novo ordenando os passos por order", async () => {
+      mockPrismaClient.pageHelpVideo.create.mockResolvedValue({
         ...videoRow,
         contentType: "STEPS",
         videoUrl: null,
@@ -140,10 +147,11 @@ describe("HelpVideoAdapters", () => {
       );
 
       expect(result.contentType).toBe("STEPS");
-      expect(mockPrismaClient.pageHelpVideo.upsert).toHaveBeenCalledWith(
+      expect(mockPrismaClient.pageHelpVideo.update).not.toHaveBeenCalled();
+      expect(mockPrismaClient.pageHelpVideo.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { pageKey: "home" },
-          create: expect.objectContaining({
+          data: expect.objectContaining({
+            pageKey: "home",
             steps: [
               expect.objectContaining({ order: 0, caption: "Passo 1" }),
               expect.objectContaining({ order: 1, caption: "Passo 2" }),
@@ -151,6 +159,63 @@ describe("HelpVideoAdapters", () => {
           }),
         }),
       );
+    });
+  });
+
+  describe("upsert com varios tutoriais por tela", () => {
+    it("cria um segundo tutorial na mesma tela com topico e ordem", async () => {
+      mockPrismaClient.pageHelpVideo.create.mockResolvedValue({
+        ...videoRow,
+        id: "video-2",
+        topic: "Para quem serve",
+        sortOrder: 2,
+      });
+
+      const result = await adapters.upsert(
+        makeRequest({
+          body: {
+            pageKey: "home",
+            label: "Outro",
+            topic: "  Para quem serve ",
+            sortOrder: 2,
+            contentType: "VIDEO",
+            videoUrl: "https://x.com/v.mp4",
+          },
+        }),
+      );
+
+      expect(result).toEqual(expect.objectContaining({ id: "video-2", topic: "Para quem serve", sortOrder: 2 }));
+      expect(mockPrismaClient.pageHelpVideo.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ pageKey: "home", topic: "Para quem serve", sortOrder: 2 }),
+      });
+    });
+
+    it("atualiza pelo id sem criar outro", async () => {
+      mockPrismaClient.pageHelpVideo.findUnique.mockResolvedValue(videoRow);
+      mockPrismaClient.pageHelpVideo.update.mockResolvedValue({ ...videoRow, label: "Novo" });
+
+      await adapters.upsert(
+        makeRequest({
+          body: { id: "video-1", pageKey: "home", label: "Novo", contentType: "VIDEO", videoUrl: "https://x.com/v.mp4" },
+        }),
+      );
+
+      expect(mockPrismaClient.pageHelpVideo.create).not.toHaveBeenCalled();
+      expect(mockPrismaClient.pageHelpVideo.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: "video-1" }, data: expect.objectContaining({ label: "Novo", topic: null }) }),
+      );
+    });
+
+    it("rejeita atualizar id que nao existe", async () => {
+      mockPrismaClient.pageHelpVideo.findUnique.mockResolvedValue(null);
+
+      await expect(
+        adapters.upsert(
+          makeRequest({
+            body: { id: "nao-existe", pageKey: "home", label: "X", contentType: "VIDEO", videoUrl: "https://x.com/v.mp4" },
+          }),
+        ),
+      ).rejects.toThrow("Tutorial nao encontrado");
     });
   });
 
@@ -260,18 +325,18 @@ describe("HelpVideoAdapters", () => {
   });
 
   describe("remove", () => {
-    it("rejeita quando pageKey nao informado", async () => {
+    it("rejeita quando o tutorial nao e informado", async () => {
       await expect(adapters.remove(makeRequest({ query: {} }))).rejects.toThrow(
-        "Pagina nao informada",
+        "Tutorial nao informado",
       );
     });
 
-    it("remove o video de ajuda da pagina", async () => {
-      const result = await adapters.remove(makeRequest({ query: { pageKey: "home" } }));
+    it("remove so o tutorial informado, nao a tela toda", async () => {
+      const result = await adapters.remove(makeRequest({ query: { id: "video-1" } }));
 
       expect(result).toEqual({ success: true });
       expect(mockPrismaClient.pageHelpVideo.deleteMany).toHaveBeenCalledWith({
-        where: { pageKey: "home" },
+        where: { id: "video-1" },
       });
     });
   });

@@ -9,7 +9,7 @@
  * PNGs ja capturados nas pastas abaixo.
  *
  * Uso: cd api && npx tsx --env-file=.env scripts/upload-help-images.ts
- * Idempotente: reenviar as imagens e re-upsertar por pageKey nao duplica nada.
+ * Idempotente: reenviar as imagens e re-salvar por tela+titulo nao duplica nada.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -217,10 +217,19 @@ async function saveHelpEntry(
   token: string,
   entry: { pageKey: string; label: string; description: string; steps: { order: number; imageUrl: string; imageKey: string; caption: string }[] },
 ) {
+  // Uma tela pode ter varios tutoriais: atualiza o de mesmo titulo se ja existir.
+  const listRes = await fetch(`${API_BASE}/api/help-videos`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const listBody = (await listRes.json()) as { data?: { id: string; pageKey: string; label: string }[] };
+  const existing = (listBody.data ?? []).find(
+    (video) => video.pageKey === entry.pageKey && video.label === entry.label,
+  );
+
   const res = await fetch(`${API_BASE}/api/help-videos`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ ...entry, contentType: "STEPS" }),
+    body: JSON.stringify({ ...entry, id: existing?.id, contentType: "STEPS" }),
   });
   const body = (await res.json()) as { error?: string };
   if (!res.ok || body.error) {

@@ -499,6 +499,9 @@ model ServiceTime {
     label    String
     weekday  Int
     time     String
+    // Encontro sem horario fixo (ex.: relogio de oracao, cada um escolhe a
+    // hora). time fica "00:00" so para ordenar; a tela mostra "Dia todo".
+    allDay   Boolean @default(false)
     isActive Boolean @default(true)
 
     crunchId String
@@ -1014,13 +1017,18 @@ model PrayerRequest {
 // um dos dois formatos e preenchido por linha - ver validacao no adapter.
 model PageHelpVideo {
     id          String   @id @default(uuid())
-    pageKey     String   @unique
+    // Uma tela pode ter varios tutoriais, agrupados por topico no Ajuda.
+    pageKey     String
     label       String
     description String?
+    topic       String?
+    sortOrder   Int      @default(0)
     contentType String   @default("VIDEO")
     videoUrl    String?
     steps       Json?
     updatedAt   DateTime @updatedAt
+
+    @@index([pageKey])
 }
 
 // Modelo reutilizavel de mensagem de WhatsApp. {nome} no body e substituido

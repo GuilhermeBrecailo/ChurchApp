@@ -49,7 +49,7 @@ export async function checkRules(now: Date = new Date()) {
   });
 
   for (const rule of rules) {
-    if (!rule.serviceTime.isActive) continue;
+    if (!rule.serviceTime.isActive || rule.serviceTime.allDay) continue;
 
     const todaysAttendance = await $prismaClient.serviceAttendance.findUnique({
       where: {

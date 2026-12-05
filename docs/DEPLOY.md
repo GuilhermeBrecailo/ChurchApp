@@ -19,6 +19,20 @@ Projeto compose na VPS: `churchapp-staging` (nome legado; e o que serve
 `/var/log/platform-autodeploy/autodeploy.log`. Estado:
 `/var/lib/platform-autodeploy/churchapp.json`.
 
+**O compose de producao nao e o `docker-compose.yml` deste repositorio.** O
+`platform-autodeploy` usa o arquivo fixo
+`/opt/platform/compose/churchapp-staging/docker-compose.yml` (com o `.env` ao
+lado) e so pega da `main` o codigo para o build de `api` e `web`. Mudanca de
+volume, porta ou variavel de ambiente em producao precisa ser feita nesse
+arquivo, na VPS. O `docker-compose.yml` daqui e o ambiente de desenvolvimento.
+
+Uploads (logos, fotos, PDFs, videos de ajuda) ficam no volume
+`churchapp-staging_churchapp_staging_api_uploads`, montado em
+`/usr/src/app/uploads` no compose da VPS. O deploy recria o container
+(`up --force-recreate`); sem esse volume os arquivos ficavam dentro do container
+e sumiam a cada deploy. Nao remova o volume (`docker compose down -v` apaga
+todos os uploads).
+
 ## Segredo do GitHub
 
 `VPS_SSH_KEY`: chave privada ED25519 dedicada ao deploy. No `authorized_keys` da

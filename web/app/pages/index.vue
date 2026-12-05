@@ -3,7 +3,7 @@
     <template v-if="hasChurch">
       <OnboardingHomeSlot part="checklist" />
 
-      <UtilsPageHeader :kicker="todayLabel" :title="greeting" />
+      <UtilsPageHeader :kicker="todayLabel" :title="greeting" help-title="Início" />
 
       <div class="home-grid">
         <div class="home-primary">

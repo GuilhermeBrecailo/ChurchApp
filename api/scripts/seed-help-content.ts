@@ -177,24 +177,22 @@ async function seedHelpContent() {
       caption,
     }));
 
-    await $prismaClient.pageHelpVideo.upsert({
-      where: { pageKey: entry.pageKey },
-      update: {
-        label: entry.label,
-        description: entry.description,
-        contentType: "STEPS",
-        videoUrl: null,
-        steps: steps as Prisma.InputJsonValue,
-      },
-      create: {
-        pageKey: entry.pageKey,
-        label: entry.label,
-        description: entry.description,
-        contentType: "STEPS",
-        videoUrl: null,
-        steps: steps as Prisma.InputJsonValue,
-      },
+    const data = {
+      label: entry.label,
+      description: entry.description,
+      contentType: "STEPS",
+      videoUrl: null,
+      steps: steps as Prisma.InputJsonValue,
+    };
+    // Uma tela pode ter varios tutoriais: atualiza o de mesmo titulo, senao cria.
+    const existing = await $prismaClient.pageHelpVideo.findFirst({
+      where: { pageKey: entry.pageKey, label: entry.label },
     });
+    if (existing) {
+      await $prismaClient.pageHelpVideo.update({ where: { id: existing.id }, data });
+    } else {
+      await $prismaClient.pageHelpVideo.create({ data: { pageKey: entry.pageKey, ...data } });
+    }
 
     console.log(`  ✔ ${entry.pageKey} — ${entry.label} (${steps.length} passos)`);
   }

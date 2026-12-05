@@ -8,13 +8,15 @@ export interface ServiceTime {
   label: string;
   weekday: number;
   time: string;
+  allDay?: boolean;
   isActive: boolean;
 }
 
 export interface ServiceTimePayload {
   label: string;
   weekday: number;
-  time: string;
+  time?: string;
+  allDay?: boolean;
   isActive?: boolean;
 }
 

@@ -181,6 +181,7 @@ import {
   excludedWithoutConsentLabel,
   peopleCount,
 } from "../../utils/communication";
+import { serviceTimeHour } from "../../utils/serviceTimeDisplay";
 
 defineProps<{
   rules: MessageRule[];
@@ -219,7 +220,7 @@ const offsetLabel = (minutes: number) => {
 
 const ruleSummary = (rule: MessageRule) => {
   const service = rule.serviceTime
-    ? `${WEEKDAYS[rule.serviceTime.weekday]} ${rule.serviceTime.time}`
+    ? `${WEEKDAYS[rule.serviceTime.weekday]} ${serviceTimeHour(rule.serviceTime)}`
     : "Culto";
   return `${service} · ${offsetLabel(rule.offsetMinutes)} · ${audienceLabel(rule.audience)}`;
 };

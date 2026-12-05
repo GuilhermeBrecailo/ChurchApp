@@ -39,8 +39,22 @@ const UPDATABLE_FIELDS: (keyof DemoChurch)[] = [
   "facebook", "youtube", "website",
 ];
 
-function serviceTimeView(item: { id: string; label: string; weekday: number; time: string; isActive: boolean }) {
-  return { id: item.id, label: item.label, weekday: item.weekday, time: item.time, isActive: item.isActive };
+function serviceTimeView(item: {
+  id: string;
+  label: string;
+  weekday: number;
+  time: string;
+  allDay?: boolean;
+  isActive: boolean;
+}) {
+  return {
+    id: item.id,
+    label: item.label,
+    weekday: item.weekday,
+    time: item.time,
+    allDay: Boolean(item.allDay),
+    isActive: item.isActive,
+  };
 }
 
 function assertCanManageChurch(ctx: DemoContext) {
@@ -282,13 +296,15 @@ export default defineHandlers((r) => {
     ctx.assertCan("ANNOUNCEMENT_PUBLISH", undefined, "Sem permissão para gerenciar horários de culto");
     const body = ctx.body ?? {};
     if (!body.label?.trim()) throw new DemoError("Informe o nome do culto");
-    if (!/^\d{2}:\d{2}$/.test(body.time ?? "")) throw new DemoError("Horário inválido");
+    const allDay = Boolean(body.allDay);
+    if (!allDay && !/^\d{2}:\d{2}$/.test(body.time ?? "")) throw new DemoError("Horário inválido");
     const item = {
       id: newId("st"),
       churchId: church.id,
       label: body.label.trim(),
       weekday: Number(body.weekday ?? 0),
-      time: body.time,
+      time: allDay ? "00:00" : body.time,
+      allDay,
       isActive: body.isActive ?? true,
     };
     ctx.db.serviceTimes.push(item);
@@ -301,7 +317,9 @@ export default defineHandlers((r) => {
     const body = ctx.body ?? {};
     if (body.label !== undefined) item.label = body.label;
     if (body.weekday !== undefined) item.weekday = Number(body.weekday);
+    if (body.allDay !== undefined) item.allDay = Boolean(body.allDay);
     if (body.time !== undefined) item.time = body.time;
+    if (item.allDay) item.time = "00:00";
     if (body.isActive !== undefined) item.isActive = Boolean(body.isActive);
     return serviceTimeView(item);
   });
