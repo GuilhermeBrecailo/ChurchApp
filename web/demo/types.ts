@@ -87,6 +87,7 @@ export interface DemoServiceTime {
   label: string;
   weekday: number;
   time: string;
+  allDay?: boolean;
   isActive: boolean;
 }
 

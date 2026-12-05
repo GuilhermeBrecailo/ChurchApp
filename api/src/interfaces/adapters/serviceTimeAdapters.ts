@@ -15,14 +15,20 @@ const listServiceTimesUseCase = new ListServiceTimesByChurchUseCase(serviceTimeR
 const updateServiceTimeUseCase = new UpdateServiceTimeUseCase(serviceTimeRepository);
 const deleteServiceTimeUseCase = new DeleteServiceTimeUseCase(serviceTimeRepository);
 
-const createServiceTimeSchema = z.object({
+const serviceTimeFields = z.object({
   label: z.string().trim().min(1, "Rotulo do culto e obrigatorio"),
   weekday: z.number().int().min(0, "Dia da semana invalido").max(6, "Dia da semana invalido"),
   time: z.string().trim().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horario invalido"),
+  // Encontro sem horario fixo (ex.: relogio de oracao): dispensa o time.
+  allDay: z.boolean().optional(),
   isActive: z.boolean().optional(),
 });
 
-const updateServiceTimeSchema = createServiceTimeSchema.partial().extend({
+const createServiceTimeSchema = serviceTimeFields
+  .extend({ time: serviceTimeFields.shape.time.optional() })
+  .refine((body) => body.allDay || body.time, { message: "Informe o horario do culto", path: ["time"] });
+
+const updateServiceTimeSchema = serviceTimeFields.partial().extend({
   id: z.string().uuid("Horario de culto invalido"),
 });
 

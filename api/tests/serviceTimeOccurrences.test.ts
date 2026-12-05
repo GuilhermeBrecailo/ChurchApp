@@ -32,4 +32,19 @@ describe("calculateUpcomingServiceOccurrences", () => {
     expect(result[0].startsAt.startsWith("2026-08-02T")).toBe(true);
     expect(result.every((item) => new Date(item.startsAt).getDay() === 0)).toBe(true);
   });
+
+  it("keeps an all-day meeting listed for the rest of its own day", () => {
+    // Terca, 14h local: o relogio de oracao (00:00, dia todo) ainda vale hoje.
+    const from = new Date(2026, 11, 8, 14, 0);
+    const result = calculateUpcomingServiceOccurrences(
+      [
+        { id: "relogio", label: "Relogio de oracao", weekday: 2, time: "00:00", allDay: true },
+        { id: "madrugada", label: "Vigilia", weekday: 2, time: "00:00" },
+      ],
+      { from, daysAhead: 7 },
+    );
+
+    const today = result.filter((item) => new Date(item.startsAt).getDate() === 8);
+    expect(today.map((item) => item.id)).toEqual(["relogio"]);
+  });
 });

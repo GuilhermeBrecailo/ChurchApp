@@ -379,7 +379,7 @@ export function paginate<T>(items: T[], page: number, pageSize = 20) {
 
 /** Mesma conta de calculateUpcomingServiceOccurrences (API): próximos cultos dos horários fixos. */
 export function upcomingServiceDates(
-  serviceTimes: { id: string; label: string; weekday: number; time: string; isActive?: boolean }[],
+  serviceTimes: { id: string; label: string; weekday: number; time: string; allDay?: boolean; isActive?: boolean }[],
   daysAhead: number,
   from: Date,
 ) {
@@ -387,7 +387,15 @@ export function upcomingServiceDates(
   start.setHours(0, 0, 0, 0);
   const end = new Date(start);
   end.setDate(end.getDate() + daysAhead);
-  const out: { id: string; label: string; weekday: number; time: string; startsAt: string; date: string }[] = [];
+  const out: {
+    id: string;
+    label: string;
+    weekday: number;
+    time: string;
+    allDay: boolean;
+    startsAt: string;
+    date: string;
+  }[] = [];
   for (const serviceTime of serviceTimes) {
     if (serviceTime.isActive === false) continue;
     const [hour, minute] = serviceTime.time.split(":").map(Number);
@@ -396,12 +404,15 @@ export function upcomingServiceDates(
       candidate.setDate(start.getDate() + offset);
       if (candidate.getDay() !== serviceTime.weekday) continue;
       candidate.setHours(hour || 0, minute || 0, 0, 0);
-      if (candidate < from || candidate > end) continue;
+      // Encontro do dia todo continua valendo ate o fim do dia.
+      const stillOpen = serviceTime.allDay ? candidate >= start : candidate >= from;
+      if (!stillOpen || candidate > end) continue;
       out.push({
         id: serviceTime.id,
         label: serviceTime.label,
         weekday: serviceTime.weekday,
         time: serviceTime.time,
+        allDay: Boolean(serviceTime.allDay),
         startsAt: candidate.toISOString(),
         date: localYmd(candidate),
       });

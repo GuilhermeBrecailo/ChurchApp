@@ -122,7 +122,9 @@ const { createRule, updateRule, deleteRule } = useMessages();
 const toast = useAppToast();
 
 const sortedServiceTimes = computed(() =>
-  [...props.serviceTimes].sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time)),
+  [...props.serviceTimes]
+    .filter((item) => !item.allDay)
+    .sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time)),
 );
 const serviceTimeLabel = (item: ServiceTime | string) =>
   typeof item === "object" && item ? `${WEEKDAYS[item.weekday]} ${item.time} · ${item.label}` : "";
