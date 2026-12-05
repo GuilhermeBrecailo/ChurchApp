@@ -12,6 +12,7 @@ jest.mock("../config/database", () => ({
   $prismaClient: mockPrismaClient,
 }));
 
+import { defaultLandingConfig } from "../src/domain/landingConfig";
 import { FastifyReply, FastifyRequest } from "fastify";
 import { PublicChurchAdapters } from "../src/interfaces/adapters/publicChurchAdapters";
 
@@ -115,7 +116,7 @@ describe("PublicChurchAdapters", () => {
 
       expect(result).toEqual(
         expect.objectContaining({
-          church: churchRow,
+          church: expect.objectContaining(churchRow),
           serviceTimes: [],
           publicContent: [],
           publicVerses: [],
@@ -129,6 +130,28 @@ describe("PublicChurchAdapters", () => {
         }),
       );
       expect(result.upcomingServices).toEqual({ week: [], month: [] });
+    });
+  });
+
+  describe("landing da igreja", () => {
+    it("sem configuracao salva, manda a landing padrao", async () => {
+      mockPrismaClient.crunch.findUnique.mockResolvedValue(churchRow);
+
+      const result = await adapters.getChurch(makeRequest({ slug: "igreja-central" }), makeReply());
+
+      expect(result.church.landingConfig).toEqual(defaultLandingConfig());
+    });
+
+    it("normaliza a configuracao salva antes de mandar", async () => {
+      mockPrismaClient.crunch.findUnique.mockResolvedValue({
+        ...churchRow,
+        landingConfig: { hero: { layout: "SPLIT", imageUrl: "javascript:x" }, sections: [{ type: "X" }] },
+      });
+
+      const result = await adapters.getChurch(makeRequest({ slug: "igreja-central" }), makeReply());
+
+      expect(result.church.landingConfig.hero).toEqual({ layout: "SPLIT" });
+      expect(result.church.landingConfig.sections).toHaveLength(7);
     });
   });
 

@@ -153,6 +153,27 @@ describe("demo server", () => {
     assert.equal(pendente.pendingChurches[0].name, "Igreja Batista Esperança");
   });
 
+  it("salva e devolve a configuração da landing", async () => {
+    const saved = await data("PATCH", "/api/church", {
+      landingConfig: { hero: { layout: "SPLIT", title: "Bem-vindo" }, sections: [{ type: "X" }] },
+    });
+    assert.equal(saved.landingConfig.hero.layout, "SPLIT");
+
+    const page = await data("GET", "/public/church/esperanca");
+    assert.equal(page.church.landingConfig.hero.layout, "SPLIT");
+    assert.equal(page.church.landingConfig.hero.title, "Bem-vindo");
+    assert.equal(page.church.landingConfig.sections.length, 7);
+
+    const form = new FormData();
+    form.append("file", new File([new Uint8Array([1, 2, 3])], "capa.png", { type: "image/png" }));
+    const response = await handleDemoRequest({ method: "POST", url: "/api/church/uploads/landing-image", body: form });
+    const image = (response.body as { data: { url: string } }).data;
+    assert.equal(response.status, 200);
+    assert.ok(image.url);
+    const me = await data("GET", "/api/me");
+    assert.notEqual(me.church.logo, image.url);
+  });
+
   it("aceita encontro sem horário fixo (dia todo)", async () => {
     const created = await data("POST", "/api/church/service-times", {
       label: "Relógio de oração",

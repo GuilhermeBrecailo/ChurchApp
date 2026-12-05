@@ -85,6 +85,13 @@
       </p>
     </ChurchSettingsCard>
 
+    <ChurchSettingsLandingEditor
+      v-model="landing"
+      :slug="church?.slug"
+      :church-name="churchName"
+      :disabled="saving"
+    />
+
     <ChurchSettingsCard
       title="Contatos e redes"
       description="Aparecem no rodapé da página. Deixe em branco o que não usar."
@@ -122,7 +129,7 @@
 </template>
 
 <script setup lang="ts">
-/** Página pública: endereço, aparência e contatos (sem foto — ver Cadastro). */
+/** Página pública: endereço, aparência, conteúdo da landing e contatos (logo fica em Cadastro). */
 import { computed, reactive, ref, watch, type Component } from "vue";
 import {
   ExternalLink,
@@ -137,6 +144,8 @@ import {
   Youtube,
 } from "lucide-vue-next";
 import { FONT_OPTIONS, fontCssValue } from "../../../composables/useChurchAppearance";
+import { normalizeLandingConfig, type LandingConfig } from "../../utils/landingConfig";
+import { isLandingDirty } from "../../utils/landingPage";
 
 const { user } = useAuth();
 const { updateOwnChurch } = useChurch();
@@ -185,16 +194,23 @@ const form = reactive<Record<Key, string>>(
 );
 const saved = ref<Record<Key, string>>({ ...form });
 
+// Capa, blocos e Sobre nós: objeto à parte; comparado por JSON para saber se mudou.
+const landing = ref<LandingConfig>(normalizeLandingConfig(undefined));
+const savedLanding = ref(JSON.stringify(landing.value));
+const landingDirty = computed(() => isLandingDirty(landing.value, savedLanding.value));
+
 const fillForm = () => {
-  const current = (church.value ?? {}) as Partial<Record<Key, string | null>>;
+  const current = (church.value ?? {}) as Partial<Record<Key, string | null>> & { landingConfig?: unknown };
   for (const key of KEYS) form[key] = current[key] ?? "";
   form.accentColor = current.accentColor || DEFAULT_ACCENT;
   form.fontFamily = current.fontFamily || "EDITORIAL";
   saved.value = { ...form };
+  landing.value = normalizeLandingConfig(current.landingConfig, { allowInlineImages: true });
+  savedLanding.value = JSON.stringify(normalizeLandingConfig(landing.value, { allowInlineImages: true }));
 };
 watch(church, fillForm, { immediate: true });
 
-const isDirty = computed(() => KEYS.some((key) => form[key] !== saved.value[key]));
+const isDirty = computed(() => landingDirty.value || KEYS.some((key) => form[key] !== saved.value[key]));
 
 const savedLandingUrl = computed(() => {
   const slug = church.value?.slug;
@@ -236,6 +252,8 @@ const handleSave = async () => {
     facebook: optional(form.facebook),
     youtube: optional(form.youtube),
     website: optional(form.website),
+    // Só manda a landing quando mudou (no plano grátis ela é recusada).
+    ...(landingDirty.value ? { landingConfig: landing.value } : {}),
   });
   saving.value = false;
 
@@ -245,6 +263,7 @@ const handleSave = async () => {
   }
   form.slug = slug;
   saved.value = { ...form };
+  savedLanding.value = JSON.stringify(normalizeLandingConfig(landing.value, { allowInlineImages: true }));
   toast.success("Página pública atualizada");
 };
 </script>

@@ -63,6 +63,8 @@ type UpdateChurchDTO = Partial<
   facebook?: string | null;
   youtube?: string | null;
   website?: string | null;
+  // Capa, blocos e Sobre nós (ver app/utils/landingConfig.ts).
+  landingConfig?: unknown;
 };
 
 export const useChurch = () => {
@@ -156,6 +158,35 @@ export const useChurch = () => {
     return response;
   };
 
+  // Foto da capa ou do Sobre nós: só envia o arquivo (não troca o logo).
+  const uploadLandingImage = async (
+    file: File,
+  ): Promise<ApiResponse<UploadedChurchPhoto>> => {
+    if (!access_token.value) {
+      return {
+        error: "Sessão expirada. Faça login novamente.",
+        status: 401,
+      };
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const response = await $customFetch<UploadedChurchPhoto>(
+      `${config.public.URL_BACKEND}/api/church/uploads/landing-image`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${access_token.value}`,
+        },
+        body: formData,
+      },
+    );
+
+    // Sem fetchMe: recarregar o usuário apagaria o que ainda não foi salvo.
+    return response;
+  };
+
   const updateOwnChurch = async (
     church: UpdateChurchDTO,
   ): Promise<ApiResponse<ChurchResponse>> => {
@@ -189,5 +220,6 @@ export const useChurch = () => {
     createOwnChurch,
     updateOwnChurch,
     uploadChurchPhoto,
+    uploadLandingImage,
   };
 };

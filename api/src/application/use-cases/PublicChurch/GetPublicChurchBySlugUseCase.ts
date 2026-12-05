@@ -12,6 +12,7 @@ export class GetPublicChurchBySlugUseCase {
         accentColor: true,
         textColor: true,
         fontFamily: true,
+        landingConfig: true,
         isActive: true,
         city: true,
         state: true,

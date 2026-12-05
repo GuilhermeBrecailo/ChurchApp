@@ -50,6 +50,8 @@ export interface DemoChurch {
   youtube: string | null;
   website: string | null;
   welcomeMessage: string | null;
+  // Landing (capa, blocos, Sobre nós). Ver app/utils/landingConfig.ts.
+  landingConfig?: unknown;
   plan: "FREE" | "PRO" | "ILIMITADO";
   subscriptionStatus: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELED";
   trialEndsAt: string | null;
