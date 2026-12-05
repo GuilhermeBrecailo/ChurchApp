@@ -50,6 +50,11 @@ export async function UserRoutes(app: FastifyInstance) {
   );
 
   app.post(
+    "/api/church/uploads/landing-image",
+    controllerHandler(adapters.uploadLandingImage.bind(adapters)),
+  );
+
+  app.post(
     "/api/me/avatar",
     controllerHandler(adapters.uploadMyAvatar.bind(adapters)),
   );

@@ -16,6 +16,7 @@ import {
   type DemoContext,
 } from "../lib";
 import type { DemoChurch } from "../types";
+import { normalizeLandingConfig } from "../../app/utils/landingConfig";
 
 const INITIAL_MODULES: Record<string, string[]> = {
   WORSHIP: ["SCHEDULES", "TASKS", "RESOURCES", "SONGS"],
@@ -95,6 +96,7 @@ function publicChurchPayload(ctx: DemoContext, church: DemoChurch) {
       city: church.city,
       state: church.state,
       welcomeMessage: church.welcomeMessage,
+      landingConfig: normalizeLandingConfig(church.landingConfig, { allowInlineImages: true }),
     },
     serviceTimes,
     upcomingServices: {
@@ -264,6 +266,12 @@ export default defineHandlers((r) => {
     for (const field of UPDATABLE_FIELDS) {
       if (body[field] !== undefined) (church as unknown as Record<string, unknown>)[field] = body[field];
     }
+    if (body.landingConfig !== undefined) {
+      if (typeof body.landingConfig !== "object" || body.landingConfig === null || Array.isArray(body.landingConfig)) {
+        throw new DemoError("Configuração da página inválida");
+      }
+      church.landingConfig = normalizeLandingConfig(body.landingConfig, { allowInlineImages: true });
+    }
     if (body.slug !== undefined && body.slug) {
       const slug = slugify(body.slug);
       if (ctx.db.churches.some((item) => item.slug === slug && item.id !== church.id)) {
@@ -272,6 +280,14 @@ export default defineHandlers((r) => {
       church.slug = slug;
     }
     return formatChurch(church);
+  });
+
+  // Imagem da landing (capa, Sobre nós): só guarda o arquivo, não mexe no logo.
+  r.post("/api/church/uploads/landing-image", async (ctx) => {
+    assertCanManageChurch(ctx);
+    ctx.requireChurch();
+    const file = await uploadedFile(ctx.body);
+    return { url: file.url, key: file.key, mimeType: file.mimeType, size: file.size };
   });
 
   r.post("/api/church/uploads/photo", async (ctx) => {

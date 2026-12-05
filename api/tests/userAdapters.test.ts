@@ -27,7 +27,7 @@ jest.mock("node:fs/promises", () => ({
 }));
 
 import { FastifyRequest } from "fastify";
-import { UserAdapters } from "../src/interfaces/adapters/userAdapters";
+import { formatChurch, UserAdapters } from "../src/interfaces/adapters/userAdapters";
 import { DomainError } from "../src/domain/value-objects/utils/DomainError";
 
 function fakeToken(userId: string) {
@@ -97,6 +97,77 @@ describe("UserAdapters.updateOwnChurch plan gate", () => {
     await adapters.updateOwnChurch(request);
 
     expect(mockPrismaClient.crunch.update).toHaveBeenCalled();
+  });
+});
+
+describe("UserAdapters landing da igreja", () => {
+  let adapters: UserAdapters;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    adapters = new UserAdapters();
+    mockPrismaClient.user.findUnique.mockResolvedValue({
+      id: "pastor-1",
+      crunchId: "church-1",
+      crunch: { id: "church-1" },
+    });
+  });
+
+  it("blocks landingConfig change on a FREE church", async () => {
+    const request = makeRequest({ hasFeature: false, body: { landingConfig: { hero: { layout: "SPLIT" } } } });
+
+    await expect(adapters.updateOwnChurch(request)).rejects.toThrow(DomainError);
+    expect(mockPrismaClient.crunch.update).not.toHaveBeenCalled();
+  });
+
+  it("saves a normalized landingConfig on a PRO church", async () => {
+    mockPrismaClient.crunch.update.mockResolvedValue({ id: "church-1" });
+    const request = makeRequest({
+      hasFeature: true,
+      body: { landingConfig: { hero: { layout: "SPLIT", title: "a".repeat(100) } } },
+    });
+
+    await adapters.updateOwnChurch(request);
+
+    const call = mockPrismaClient.crunch.update.mock.calls[0][0];
+    expect(call.data.landingConfig.hero).toEqual({ layout: "SPLIT", title: "a".repeat(80) });
+    expect(call.data.landingConfig.sections).toHaveLength(7);
+    expect(call.select.landingConfig).toBe(true);
+  });
+
+  it("rejects a landingConfig that is not an object", async () => {
+    const request = makeRequest({ hasFeature: true, body: { landingConfig: "x" } });
+
+    await expect(adapters.updateOwnChurch(request)).rejects.toThrow(DomainError);
+  });
+
+  function uploadRequest(hasFeature: boolean, mimetype = "image/png") {
+    const request = makeRequest({ hasFeature, body: {} }) as FastifyRequest & { file: unknown };
+    request.headers.host = "api.test";
+    request.file = jest.fn().mockResolvedValue({
+      filename: "capa.png",
+      mimetype,
+      toBuffer: async () => Buffer.from("img"),
+    });
+    return request;
+  }
+
+  it("stores the landing image in the landing folder without touching the logo", async () => {
+    const result = await adapters.uploadLandingImage(uploadRequest(true));
+
+    expect(result.key).toMatch(/^church\/church-1\/landing\/[0-9a-f-]+\.png$/);
+    expect(result.url).toContain("/uploads/church/church-1/landing/");
+    expect(mockWriteFile).toHaveBeenCalled();
+    expect(mockPrismaClient.crunch.update).not.toHaveBeenCalled();
+  });
+
+  it("blocks the landing image on a FREE church", async () => {
+    await expect(adapters.uploadLandingImage(uploadRequest(false))).rejects.toThrow(DomainError);
+    expect(mockWriteFile).not.toHaveBeenCalled();
+  });
+
+  it("rejects a landing image that is not PNG, JPG or WEBP", async () => {
+    await expect(adapters.uploadLandingImage(uploadRequest(true, "image/gif"))).rejects.toThrow(DomainError);
   });
 });
 
@@ -314,5 +385,38 @@ describe("UserAdapters.uploadMyAvatar", () => {
     expect(result.url).toContain("/uploads/user/pastor-1/avatar/");
     expect(result.mimeType).toBe("image/png");
     expect(result.size).toBe(buffer.byteLength);
+  });
+});
+
+describe("formatChurch landing", () => {
+  const base = {
+    id: "church-1",
+    name: "Igreja",
+    slug: "igreja",
+    city: "",
+    road: "",
+    number: null,
+    localZipCode: "",
+    state: "",
+    complement: null,
+    document: null,
+    logo: null,
+    accentColor: null,
+    isActive: true,
+    userMainId: null,
+    plan: "PRO",
+    subscriptionStatus: "ACTIVE",
+    trialEndsAt: null,
+    pastDueSince: null,
+  };
+
+  it("sends the saved landing config, normalized, to the settings screen", () => {
+    const church = formatChurch({ ...base, landingConfig: { hero: { layout: "SPLIT" } } });
+    expect(church.landingConfig.hero.layout).toBe("SPLIT");
+    expect(church.landingConfig.sections).toHaveLength(7);
+  });
+
+  it("sends the default config when nothing was saved", () => {
+    expect(formatChurch(base).landingConfig.hero.layout).toBe("TEXT");
   });
 });

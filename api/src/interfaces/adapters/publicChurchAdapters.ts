@@ -1,3 +1,4 @@
+import { normalizeLandingConfig } from "../../domain/landingConfig";
 import { FastifyReply, FastifyRequest } from "fastify";
 import { $prismaClient } from "../../../config/database";
 import { GetPublicChurchBySlugUseCase } from "../../application/use-cases/PublicChurch/GetPublicChurchBySlugUseCase";
@@ -153,7 +154,7 @@ export class PublicChurchAdapters {
     };
 
     return {
-      church,
+      church: { ...church, landingConfig: normalizeLandingConfig(church.landingConfig) },
       serviceTimes: serviceTimeItems,
       upcomingServices: {
         week: calculateUpcomingServiceOccurrences(serviceTimeItems, { daysAhead: 7 }),

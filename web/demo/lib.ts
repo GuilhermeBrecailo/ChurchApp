@@ -3,6 +3,7 @@
 // AuthorizationService.ts) e "formatadores" que montam as respostas no mesmo
 // formato dos adapters da API real.
 
+import { normalizeLandingConfig } from "../app/utils/landingConfig";
 import type { Persona } from "./personas";
 import { getDb, newId, now as storeNow } from "./store";
 import type {
@@ -220,6 +221,7 @@ export function formatChurch(church: DemoChurch) {
     accentColor: church.accentColor,
     textColor: church.textColor,
     fontFamily: church.fontFamily,
+    landingConfig: normalizeLandingConfig(church.landingConfig, { allowInlineImages: true }),
     isActive: church.isActive,
     userMainId: church.userMainId,
     phone: church.phone,

@@ -19,6 +19,9 @@ model Crunch {
     // Chave de uma fonte curada (ver FONT_OPTIONS no front). Nula usa a fonte
     // padrao (Fraunces/Inter) ja carregada pela pagina.
     fontFamily String?
+    // Landing da pagina publica (capa, blocos, Sobre nos). Ver
+    // src/domain/landingConfig.ts; null = pagina padrao.
+    landingConfig Json?
 
     // Credenciais opcionais da API Server do Holyrics, configuradas por
     // igreja. Nunca sao devolvidas ao frontend; a integracao usa apenas no

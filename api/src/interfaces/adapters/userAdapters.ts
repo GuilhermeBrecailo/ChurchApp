@@ -11,6 +11,7 @@ import { User, UserDTO } from "../../domain/entities/User";
 import { KeycloakProvider } from "../../infrastructure/identity/KeycloakProvider";
 import { $prismaClient } from "../../../config/database";
 import { DomainError } from "../../domain/value-objects/utils/DomainError";
+import { normalizeLandingConfig, parseLandingConfigInput } from "../../domain/landingConfig";
 import { resolveActiveChurchContext } from "../utils/churchContext";
 import { assertChurchSlugAvailable, ensureUniqueChurchSlug } from "../utils/churchSlug";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -110,7 +111,7 @@ const INITIAL_CHURCH_MINISTRY_MODULES: Record<string, string[]> = {
   OTHER: ["SCHEDULES", "TASKS", "RESOURCES"],
 };
 
-function formatChurch(church: {
+export function formatChurch(church: {
   id: string;
   name: string;
   slug: string;
@@ -134,6 +135,7 @@ function formatChurch(church: {
   facebook?: string | null;
   youtube?: string | null;
   website?: string | null;
+  landingConfig?: unknown;
   plan: string;
   subscriptionStatus: string;
   trialEndsAt: Date | null;
@@ -165,6 +167,7 @@ function formatChurch(church: {
     facebook: church.facebook ?? null,
     youtube: church.youtube ?? null,
     website: church.website ?? null,
+    landingConfig: normalizeLandingConfig(church.landingConfig),
     plan: church.plan,
     subscriptionStatus: church.subscriptionStatus,
     trialEndsAt: church.trialEndsAt,
@@ -819,6 +822,30 @@ export class UserAdapters {
   // Foto/logo da igreja. Mesmo contrato do upload de PDF dos ministerios: o
   // binario vai pro disco em uploads/ e o banco guarda so a URL.
   async uploadChurchPhoto(request: FastifyRequest) {
+    const { churchId, image } = await this.saveChurchImage(request, "photos");
+
+    await $prismaClient.crunch.update({
+      where: { id: churchId },
+      data: { logo: image.url },
+    });
+
+    return image;
+  }
+
+  // Imagem da landing (capa, Sobre nos). So grava o arquivo: quem usa a URL e
+  // o landingConfig, salvo depois pelo PATCH /api/church.
+  async uploadLandingImage(request: FastifyRequest) {
+    const { image } = await this.saveChurchImage(request, "landing", {
+      requireFeature: "CUSTOM_PUBLIC_PAGE",
+    });
+    return image;
+  }
+
+  private async saveChurchImage(
+    request: FastifyRequest,
+    folder: "photos" | "landing",
+    options: { requireFeature?: "CUSTOM_PUBLIC_PAGE" } = {},
+  ) {
     const userId = getAuthUserId(request);
     const context =
       request.churchContext ?? (await resolveActiveChurchContext(request, userId));
@@ -833,6 +860,12 @@ export class UserAdapters {
       context.role !== "SUPER_ADMIN"
     ) {
       throw new DomainError("Apenas pastores ou admins podem alterar a foto da igreja");
+    }
+
+    if (options.requireFeature && !context.hasFeature(options.requireFeature)) {
+      throw new DomainError(
+        "Personalização da página pública está disponível apenas no plano Pro",
+      );
     }
 
     const multipartRequest = request as FastifyRequest & {
@@ -872,7 +905,7 @@ export class UserAdapters {
     const key = path.posix.join(
       "church",
       context.activeChurchId,
-      "photos",
+      folder,
       `${crypto.randomUUID()}.${extension}`,
     );
     const targetPath = path.join(process.cwd(), "uploads", key);
@@ -884,16 +917,9 @@ export class UserAdapters {
     const baseUrl = process.env.URL_BACKEND || `http://${host}`;
     const url = `${baseUrl.replace(/\/$/, "")}/uploads/${key}`;
 
-    await $prismaClient.crunch.update({
-      where: { id: context.activeChurchId },
-      data: { logo: url },
-    });
-
     return {
-      url,
-      key,
-      mimeType: file.mimetype,
-      size: buffer.byteLength,
+      churchId: context.activeChurchId,
+      image: { url, key, mimeType: file.mimetype, size: buffer.byteLength },
     };
   }
 
@@ -990,6 +1016,7 @@ export class UserAdapters {
       facebook?: string | null;
       youtube?: string | null;
       website?: string | null;
+      landingConfig?: unknown;
     };
 
     // Rodape: contatos como texto; redes/site viram link (assume https:// se
@@ -1025,20 +1052,26 @@ export class UserAdapters {
     if (body.fontFamily !== undefined && body.fontFamily !== null && !isValidFontKey(body.fontFamily)) {
       throw new DomainError("Estilo de fonte invalido");
     }
+    // Landing (capa, blocos, Sobre nos): validada e normalizada antes de salvar.
+    const landingConfig =
+      body.landingConfig !== undefined ? parseLandingConfigInput(body.landingConfig) : undefined;
     const appearanceData = {
       ...(body.textColor !== undefined ? { textColor: cleanText(body.textColor) } : {}),
       ...(body.fontFamily !== undefined ? { fontFamily: body.fontFamily || null } : {}),
+      ...(landingConfig !== undefined ? { landingConfig } : {}),
     };
     const appearanceSelect = {
       textColor: true,
       fontFamily: true,
+      landingConfig: true,
     } as const;
 
     const wantsAppearanceChange =
       body.logo !== undefined ||
       body.accentColor !== undefined ||
       body.textColor !== undefined ||
-      body.fontFamily !== undefined;
+      body.fontFamily !== undefined ||
+      body.landingConfig !== undefined;
 
     const user = await $prismaClient.user.findUnique({
       where: {

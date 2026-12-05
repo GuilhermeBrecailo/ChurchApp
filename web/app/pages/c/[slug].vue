@@ -13,32 +13,51 @@
     </section>
 
     <template v-else-if="church">
-      <MotionFadeInUp tag="header" class="landing-hero">
-        <div class="hero-logo-wrap">
-          <img
-            v-if="church.logo"
-            :src="church.logo"
-            :alt="`Logo ${church.name}`"
-            class="hero-logo"
-          />
-          <div v-else class="hero-logo-fallback">
-            {{ churchInitials }}
+      <MotionFadeInUp tag="header" class="landing-hero" :class="`hero--${heroLayout.toLowerCase()}`">
+        <img
+          v-if="heroLayout === 'FULL_PHOTO'"
+          :src="landing.hero.imageUrl"
+          alt=""
+          class="hero-backdrop"
+        />
+        <div class="hero-text">
+          <div class="hero-logo-wrap">
+            <img
+              v-if="church.logo"
+              :src="church.logo"
+              :alt="`Logo ${church.name}`"
+              class="hero-logo"
+            />
+            <div v-else class="hero-logo-fallback">
+              {{ churchInitials }}
+            </div>
           </div>
-        </div>
 
-        <p v-if="churchLocation" class="landing-kicker">{{ churchLocation }}</p>
-        <h1>{{ church.name }}</h1>
-        <p class="hero-copy">
-          {{ church.welcomeMessage || "Uma igreja para visitar, acompanhar os próximos cultos e receber as palavras publicadas pela liderança." }}
-        </p>
-        <a href="#proximos-cultos" class="hero-action">
-          Ver próximos cultos
-          <ArrowDown size="16" />
-        </a>
+          <p v-if="churchLocation" class="landing-kicker">{{ churchLocation }}</p>
+          <h1>{{ heroTitle }}</h1>
+          <p class="hero-copy">{{ heroSubtitle }}</p>
+          <a
+            v-if="heroCta"
+            :href="heroCta.href"
+            class="hero-action hero-action--primary"
+            v-bind="heroCta.external ? { target: '_blank', rel: 'noopener noreferrer' } : {}"
+          >
+            {{ heroCta.label }}
+          </a>
+          <a v-else-if="sections.includes('SCHEDULE')" href="#proximos-cultos" class="hero-action">
+            Ver próximos cultos
+            <ArrowDown size="16" />
+          </a>
+        </div>
+        <figure v-if="heroLayout === 'SPLIT'" class="hero-figure">
+          <img :src="landing.hero.imageUrl" alt="" />
+        </figure>
       </MotionFadeInUp>
 
+      <main class="landing-main">
+        <template v-for="section in sections" :key="section">
       <MotionFadeInUp
-        v-if="posts.length"
+        v-if="section === 'MOMENTS'"
         tag="section"
         class="mural-section"
         in-view
@@ -75,8 +94,13 @@
         </MotionStaggerGroup>
       </MotionFadeInUp>
 
-      <main class="landing-main">
-        <MotionFadeInUp id="proximos-cultos" tag="section" class="schedule-board-section" in-view>
+        <MotionFadeInUp
+          v-else-if="section === 'SCHEDULE'"
+          id="proximos-cultos"
+          tag="section"
+          class="schedule-board-section"
+          in-view
+        >
           <div class="section-rule-heading">
             <span>Próximos cultos</span>
           </div>
@@ -117,7 +141,16 @@
           </div>
         </MotionFadeInUp>
 
-        <MotionFadeInUp tag="section" class="feed-section" in-view>
+        <MotionFadeInUp v-else-if="section === 'ABOUT'" tag="section" class="about-section" in-view>
+          <div class="about-copy">
+            <p class="landing-kicker">Quem somos</p>
+            <h2>{{ landing.about.title || "Sobre nós" }}</h2>
+            <p v-if="landing.about.text" class="about-text">{{ landing.about.text }}</p>
+          </div>
+          <img v-if="landing.about.imageUrl" :src="landing.about.imageUrl" alt="" class="about-image" loading="lazy" />
+        </MotionFadeInUp>
+
+        <MotionFadeInUp v-else-if="section === 'FEED'" tag="section" class="feed-section" in-view>
           <div class="section-heading-copy">
             <p class="landing-kicker">Mural da igreja</p>
             <h2>Avisos, palavras e orações</h2>
@@ -160,7 +193,7 @@
         </MotionFadeInUp>
 
         <MotionFadeInUp
-          v-if="publicVerses.length"
+          v-else-if="section === 'VERSES'"
           tag="section"
           class="feed-section"
           in-view
@@ -201,7 +234,7 @@
         </MotionFadeInUp>
 
         <MotionFadeInUp
-          v-if="publicDevotionals.length"
+          v-else-if="section === 'DEVOTIONALS'"
           tag="section"
           class="feed-section"
           in-view
@@ -240,7 +273,13 @@
             </MotionStaggerItem>
           </MotionStaggerGroup>
         </MotionFadeInUp>
-        <MotionFadeInUp tag="section" class="join-card" in-view aria-labelledby="participe-titulo">
+        <MotionFadeInUp
+          v-else-if="section === 'JOIN'"
+          tag="section"
+          class="join-card"
+          in-view
+          aria-labelledby="participe-titulo"
+        >
           <span class="join-card-icon" aria-hidden="true"><UsersRound :size="22" /></span>
           <div class="join-card-copy">
             <p class="landing-kicker">Faz parte desta igreja?</p>
@@ -272,6 +311,7 @@
             </NuxtLink>
           </div>
         </MotionFadeInUp>
+        </template>
       </main>
 
       <footer v-if="hasFooter" class="landing-footer">
@@ -371,12 +411,20 @@ import {
   Ticket,
   UsersRound,
 } from "lucide-vue-next";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { PublicAnnouncementKind, PublicServiceOccurrence } from "../../../composables/useChurchLanding";
 import { fontCssValue } from "../../../composables/useChurchAppearance";
 import { getInitials } from "../../utils/initials";
 import { buildWhatsAppLink, churchJoinHelpMessage } from "../../utils/supportContact";
 import { serviceTimeHour } from "../../utils/serviceTimeDisplay";
+import { normalizeLandingConfig } from "../../utils/landingConfig";
+import {
+  acceptPreviewMessage,
+  heroCtaHref,
+  LANDING_PREVIEW_READY,
+  paletteForBackground,
+  visibleSections,
+} from "../../utils/landingPage";
 
 definePageMeta({
   layout: "public",
@@ -403,9 +451,65 @@ const fallbackAccent = "#B5472A";
 const accentColor = computed(() => church.value?.accentColor || fallbackAccent);
 const notFound = computed(() => Boolean(error.value));
 
+// Config da landing (capa, blocos, Sobre nós). Sem config salva = página padrão.
+// Na prévia (?preview=1, dentro do editor), o rascunho que o editor manda
+// por postMessage substitui a config salva.
+const previewConfig = ref<ReturnType<typeof normalizeLandingConfig> | null>(null);
+const landing = computed(
+  () => previewConfig.value ?? normalizeLandingConfig(church.value?.landingConfig, { allowInlineImages: true }),
+);
+
+const onPreviewMessage = (event: MessageEvent) => {
+  const config = acceptPreviewMessage(event, {
+    origin: window.location.origin,
+    preview: route.query.preview === "1",
+  });
+  if (config) previewConfig.value = config;
+};
+
+onMounted(() => {
+  if (route.query.preview !== "1") return;
+  window.addEventListener("message", onPreviewMessage);
+  // Avisa o editor que já dá para mandar o rascunho (evita perder o primeiro).
+  if (window.parent !== window) {
+    window.parent.postMessage({ type: LANDING_PREVIEW_READY }, window.location.origin);
+  }
+});
+onBeforeUnmount(() => window.removeEventListener("message", onPreviewMessage));
+
+const DEFAULT_HERO_COPY =
+  "Uma igreja para visitar, acompanhar os próximos cultos e receber as palavras publicadas pela liderança.";
+
+// Capa com foto só quando há foto; sem ela, cai no estilo só texto.
+const heroLayout = computed(() =>
+  landing.value.hero.imageUrl ? landing.value.hero.layout : "TEXT",
+);
+const heroTitle = computed(() => landing.value.hero.title || church.value?.name || "");
+const heroSubtitle = computed(() => landing.value.hero.subtitle || DEFAULT_HERO_COPY);
+const heroCta = computed(() => {
+  const cta = landing.value.hero.cta;
+  const href = heroCtaHref(cta, {
+    whatsapp: footer.value?.contacts?.whatsapp,
+    scheduleVisible: sections.value.includes("SCHEDULE"),
+  });
+  if (!cta || !href) return null;
+  return { label: cta.label, href, external: !href.startsWith("#") };
+});
+
+const sections = computed(() =>
+  visibleSections(landing.value, {
+    MOMENTS: posts.value.length > 0,
+    VERSES: publicVerses.value.length > 0,
+    DEVOTIONALS: publicDevotionals.value.length > 0,
+    ABOUT: Boolean(landing.value.about.text || landing.value.about.imageUrl),
+  }),
+);
+
 const landingStyle = computed(() => ({
   "--church-accent": accentColor.value,
   "--church-display": fontCssValue(church.value?.fontFamily),
+  // Fundo da igreja traz a letra que combina com ele (vale também no modo escuro).
+  ...paletteForBackground(landing.value.theme.backgroundColor),
   ...(church.value?.textColor ? { "--ink": church.value.textColor } : {}),
 }));
 
@@ -437,7 +541,7 @@ const absoluteChurchImage = computed(() => {
 
 const churchSeoDescription = computed(() => {
   if (!church.value) return undefined;
-  if (church.value.welcomeMessage?.trim()) return church.value.welcomeMessage.trim();
+  if (landing.value.hero.subtitle) return landing.value.hero.subtitle;
   return `Acompanhe avisos, horários de culto e devocionais da ${church.value.name}${churchLocation.value ? ` em ${churchLocation.value}` : ""}.`;
 });
 
@@ -810,6 +914,139 @@ watch(slug, (nextSlug, previousSlug) => {
   margin-top: 28px;
   padding: 12px 14px;
   text-decoration: none;
+}
+
+/* --- Capa: estilos configuráveis (TEXT é o de sempre) --- */
+.hero-text {
+  display: grid;
+  justify-items: start;
+  position: relative;
+  z-index: 1;
+}
+
+.hero-action--primary {
+  background: var(--church-accent);
+  border-color: var(--church-accent);
+  color: #fff;
+}
+
+.hero--split {
+  align-items: center;
+  column-gap: 48px;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  justify-items: stretch;
+}
+
+.hero--split h1 {
+  font-size: clamp(2.6rem, 6.4vw, 5.4rem);
+}
+
+.hero-figure {
+  margin: 0;
+}
+
+.hero-figure img {
+  aspect-ratio: 4 / 5;
+  border-radius: 18px;
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.45);
+  display: block;
+  object-fit: cover;
+  width: 100%;
+}
+
+.hero--full_photo {
+  color: #fff;
+  overflow: hidden;
+}
+
+.hero-backdrop {
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  position: absolute;
+  width: 100%;
+}
+
+.hero--full_photo::after {
+  background: linear-gradient(180deg, rgba(10, 12, 20, 0.35) 0%, rgba(10, 12, 20, 0.72) 100%);
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+.hero--full_photo h1,
+.hero--full_photo .hero-copy,
+.hero--full_photo .landing-kicker {
+  color: #fff;
+}
+
+.hero--full_photo .hero-copy {
+  opacity: 0.88;
+}
+
+.hero--full_photo .hero-action:not(.hero-action--primary) {
+  border-color: rgba(255, 255, 255, 0.5);
+  color: #fff;
+}
+
+@media (max-width: 860px) {
+  .hero--split {
+    grid-template-columns: 1fr;
+    row-gap: 32px;
+  }
+
+  .hero-figure img {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+/* Mural "Momentos" agora pode estar em qualquer posição dentro do main. */
+.landing-main > .mural-section {
+  margin: 0;
+  max-width: none;
+  padding: 0;
+}
+
+/* --- Sobre nós --- */
+.about-section {
+  align-items: center;
+  display: grid;
+  gap: 40px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.about-section:has(.about-image) {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+}
+
+.about-copy h2 {
+  font-family: var(--church-display);
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  line-height: 1.05;
+  margin: 0;
+}
+
+.about-text {
+  color: var(--ink-soft);
+  font-size: 1.02rem;
+  line-height: 1.75;
+  margin: 18px 0 0;
+  max-width: 640px;
+  white-space: pre-line;
+}
+
+.about-image {
+  aspect-ratio: 4 / 3;
+  border-radius: 16px;
+  display: block;
+  object-fit: cover;
+  width: 100%;
+}
+
+@media (max-width: 860px) {
+  .about-section:has(.about-image) {
+    grid-template-columns: 1fr;
+  }
 }
 
 .landing-main {
@@ -1324,6 +1561,16 @@ watch(slug, (nextSlug, previousSlug) => {
 
   .landing-hero h1 {
     max-width: 100%;
+  }
+
+  /* No celular a capa é centralizada (como sempre foi), em qualquer estilo. */
+  .hero-text {
+    justify-items: center;
+    width: 100%;
+  }
+
+  .hero--split {
+    padding-top: 96px;
   }
 
   .schedule-board-row {

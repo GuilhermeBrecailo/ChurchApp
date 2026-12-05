@@ -27,6 +27,8 @@ export interface PublicChurch {
   city?: string | null;
   state?: string | null;
   welcomeMessage?: string | null;
+  // Capa, blocos e Sobre nós (normalizada pelo servidor; ver app/utils/landingConfig.ts).
+  landingConfig?: unknown;
   feed?: PublicChurchFeedItem[];
   announcements?: PublicChurchFeedItem[];
 }
