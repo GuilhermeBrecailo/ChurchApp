@@ -3,8 +3,10 @@
     <MusicSongReader
       :song="song"
       :tab="songViewerTab"
-      :personal-chords="personalSongForm.chords"
-      :personal-key="personalSongForm.personalKey"
+      :personal-chords="savedPersonal.chords"
+      :personal-key="savedPersonal.personalKey"
+      :transpose-steps="transposeSteps"
+      @update:transpose-steps="$emit('update:transposeSteps', $event)"
       @close="$emit('close')"
       @update:tab="$emit('update:songViewerTab', $event)"
       @edit-personal-chords="isPersonalChordsSheetOpen = true"
@@ -47,6 +49,9 @@ defineProps<{
   song: DepartmentSong | null;
   songViewerTab: "lyrics" | "chords";
   personalSongForm: { personalKey: string; chords: string; notes: string };
+  /** Cifra pessoal e "meu tom" como estão salvos (o formulário vem preenchido com a oficial). */
+  savedPersonal: { personalKey: string; chords: string };
+  transposeSteps: number;
   songKeyOptions: string[];
   isLoadingSongPreference: boolean;
   isSavingSongPreference: boolean;
@@ -55,6 +60,7 @@ defineProps<{
 
 defineEmits<{
   (event: "close"): void;
+  (event: "update:transposeSteps", value: number): void;
   (event: "update:songViewerTab", value: "lyrics" | "chords"): void;
   (event: "personal-key-change", value: string | null): void;
   (event: "use-official-chords"): void;

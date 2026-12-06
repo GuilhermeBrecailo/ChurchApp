@@ -330,6 +330,8 @@
       :initial-index="playlistIndex"
       :tab="playlistTab"
       :keyboard-assignment="isKeyboardist"
+      :preferences="songPreferences"
+      @update:transpose-steps="saveTransposeSteps"
       @close="isPlaylistOpen = false"
       @update:tab="playlistTab = $event"
     />
@@ -387,6 +389,7 @@ import { resolveDepartmentScheduleConfig } from "../../utils/departmentScheduleC
 import type { DepartmentScheduleConfig } from "../../utils/departmentScheduleConfig";
 import { songKeyLabel } from "../../../composables/useSongChords";
 import type { DepartmentScheduleChecklistItem } from "../../../composables/useDepartments";
+import type { PlaylistReaderPreference } from "../Music/PlaylistReader.vue";
 
 const props = defineProps<{ modelValue: boolean; scheduleId: string }>();
 const emit = defineEmits<{ "update:modelValue": [value: boolean]; "after-leave": []; deleted: [] }>();
@@ -396,7 +399,8 @@ const { user } = useAuth();
 const editor = useScheduleEditor();
 const attendance = useScheduleAttendance();
 const toast = useAppToast();
-const { getScheduleChecklist, updateScheduleChecklistItem } = useDepartments();
+const { getScheduleChecklist, updateScheduleChecklistItem, getMySongPreferences, updateSongPreference } =
+  useDepartments();
 const { getHolyricsStatus, syncScheduleToHolyrics } = useHolyrics();
 const holyricsConnected = useState<boolean | null>("holyrics-connected", () => null);
 
@@ -485,9 +489,44 @@ const playlistSongs = computed(() =>
 const isKeyboardist = computed(() =>
   Boolean(view.value?.me?.roles.some((role) => role.toLocaleLowerCase("pt-BR").includes("teclado"))),
 );
+// Tom e cifra pessoal de quem está lendo, por música. Carrega ao abrir o
+// repertório; se falhar, o repertório abre no tom oficial mesmo.
+const songPreferences = ref<Record<string, PlaylistReaderPreference>>({});
+const loadSongPreferences = async () => {
+  const { data } = await getMySongPreferences();
+  if (!data) return;
+  songPreferences.value = Object.fromEntries(
+    data.map((item) => [
+      item.mediaItem.id,
+      { transposeSteps: item.transposeSteps, personalKey: item.personalKey, chords: item.chords },
+    ]),
+  );
+};
+const transposeSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const saveTransposeSteps = (songId: string, steps: number) => {
+  clearTimeout(transposeSaveTimers.get(songId));
+  // Espera o músico parar de tocar no +/- antes de salvar.
+  transposeSaveTimers.set(
+    songId,
+    setTimeout(async () => {
+      transposeSaveTimers.delete(songId);
+      const { error: saveError } = await updateSongPreference(songId, { transposeSteps: steps });
+      if (saveError) {
+        toast.error(saveError);
+        return;
+      }
+      songPreferences.value = {
+        ...songPreferences.value,
+        [songId]: { ...songPreferences.value[songId], transposeSteps: steps },
+      };
+    }, 600),
+  );
+};
+
 const openPlaylist = (index: number) => {
   playlistIndex.value = index;
   isPlaylistOpen.value = true;
+  void loadSongPreferences();
 };
 
 const moveSong = async (index: number, direction: -1 | 1) => {

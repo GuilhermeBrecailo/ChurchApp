@@ -504,6 +504,7 @@ export default defineHandlers((r) => {
     personalKey: pref?.personalKey ?? null,
     chords: pref?.chords ?? null,
     notes: pref?.notes ?? null,
+    transposeSteps: pref?.transposeSteps ?? 0,
     updatedAt: pref?.updatedAt ?? null,
   });
 
@@ -524,6 +525,12 @@ export default defineHandlers((r) => {
     if (body.personalKey !== undefined) pref.personalKey = body.personalKey;
     if (body.chords !== undefined) pref.chords = body.chords;
     if (body.notes !== undefined) pref.notes = body.notes;
+    if (body.transposeSteps !== undefined) {
+      if (typeof body.transposeSteps !== "number" || !Number.isInteger(body.transposeSteps)) {
+        throw new DemoError("Tom inválido");
+      }
+      pref.transposeSteps = ((body.transposeSteps % 12) + 12) % 12;
+    }
     pref.updatedAt = ctx.now.toISOString();
     return preferenceView(pref);
   });
@@ -540,6 +547,8 @@ export default defineHandlers((r) => {
           id: pref.id,
           personalKey: pref.personalKey,
           chords: pref.chords,
+          notes: pref.notes,
+          transposeSteps: pref.transposeSteps ?? 0,
           updatedAt: pref.updatedAt,
           mediaItem: {
             id: media.id,
