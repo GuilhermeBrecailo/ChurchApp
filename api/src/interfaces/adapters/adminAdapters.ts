@@ -241,7 +241,9 @@ export class AdminAdapters {
       include: {
         _count: {
           select: {
-            users: true,
+            // Vinculos ativos (mesmo criterio de /api/church/members). User.crunchId
+            // so marca a igreja principal e deixava de fora quem participa de varias.
+            memberships: { where: { isActive: true } },
             departments: true,
             pastorHistory: true,
           },
@@ -262,7 +264,7 @@ export class AdminAdapters {
       plan: church.plan,
       subscriptionStatus: church.subscriptionStatus,
       trialEndsAt: church.trialEndsAt,
-      membersCount: church._count.users,
+      membersCount: church._count.memberships,
       departmentsCount: church._count.departments,
       pastorHistoryCount: church._count.pastorHistory,
     }));

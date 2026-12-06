@@ -45,7 +45,7 @@ function todayDateKey(now: Date): Date {
 export async function checkRules(now: Date = new Date()) {
   const rules = await $prismaClient.messageRule.findMany({
     where: { isActive: true },
-    include: { serviceTime: true },
+    include: { serviceTime: true, template: { select: { name: true } } },
   });
 
   for (const rule of rules) {
@@ -87,6 +87,7 @@ export async function checkRules(now: Date = new Date()) {
             crunchId: rule.crunchId,
             ruleId: rule.id,
             templateId: rule.templateId,
+            ...(rule.template?.name ? { templateName: rule.template.name } : {}),
             audience: rule.audience,
             status: "DONE",
             totalCount: 0,
