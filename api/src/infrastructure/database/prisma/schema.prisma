@@ -794,6 +794,8 @@ model UserSongPreference {
     personalKey String?
     chords      String?
     notes       String?
+    /// Quantos semitons o músico sobe a cifra (0..11), só para ele.
+    transposeSteps Int     @default(0)
     createdAt   DateTime @default(now())
     updatedAt   DateTime @updatedAt
 

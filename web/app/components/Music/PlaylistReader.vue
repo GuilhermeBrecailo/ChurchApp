@@ -132,8 +132,16 @@
           <p v-if="song.metadata?.artist" class="playlist-song-artist mb-0">
             {{ song.metadata.artist }}
           </p>
-          <div v-if="song.metadata?.key || song.metadata?.bpm" class="playlist-song-chips">
-            <v-chip v-if="song.metadata?.key" size="small" variant="tonal" color="orange-darken-3">
+          <div v-if="tab === 'chords'" class="playlist-song-key">
+            <MusicKeyStepper
+              :current-key="chordSheets[song.id]?.key ?? ''"
+              :original-key="chordSheets[song.id]?.originalKey ?? ''"
+              :steps="stepsFor(song.id)"
+              @change="setSteps(song.id, $event)"
+            />
+          </div>
+          <div v-if="(tab !== 'chords' && song.metadata?.key) || song.metadata?.bpm" class="playlist-song-chips">
+            <v-chip v-if="tab !== 'chords' && song.metadata?.key" size="small" variant="tonal" color="orange-darken-3">
               Tom {{ songKeyLabel(song.metadata.key) }}
             </v-chip>
             <v-chip v-if="song.metadata?.bpm" size="small" variant="tonal">
@@ -145,7 +153,7 @@
         <MusicSongTextRenderer
           class="playlist-song-text"
           :mode="tab === 'chords' ? 'chords' : 'lyrics'"
-          :text="tab === 'chords' ? songChords(song) : song.metadata?.lyrics || ''"
+          :text="tab === 'chords' ? chordSheets[song.id]?.text ?? '' : song.metadata?.lyrics || ''"
           :empty-text="tab === 'chords' ? 'Cifra não cadastrada.' : 'Letra não cadastrada.'"
           :bold="isBold"
           flow
@@ -165,6 +173,13 @@
 import type { ComponentPublicInstance } from "vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { SlidersHorizontal } from "lucide-vue-next";
+import { normalizeTransposeSteps, resolveReaderChords } from "../../utils/readerChords";
+
+export type PlaylistReaderPreference = {
+  transposeSteps?: number;
+  personalKey?: string | null;
+  chords?: string | null;
+};
 
 export type PlaylistReaderSong = {
   id: string;
@@ -185,17 +200,21 @@ const props = withDefaults(
     initialIndex?: number;
     tab?: "lyrics" | "chords";
     keyboardAssignment?: boolean;
+    /** Preferências de quem está lendo, por id da música: tom e cifra pessoal. */
+    preferences?: Record<string, PlaylistReaderPreference>;
   }>(),
   {
     initialIndex: 0,
     tab: "lyrics",
     keyboardAssignment: false,
+    preferences: () => ({}),
   },
 );
 
 const emit = defineEmits<{
   close: [];
   "update:tab": [value: "lyrics" | "chords"];
+  "update:transposeSteps": [songId: string, steps: number];
 }>();
 
 const tab = ref<"lyrics" | "chords">(props.tab);
@@ -249,14 +268,32 @@ watch(
   },
 );
 
-// Teclado usa cifra propria quando cadastrada - igual ao leitor de musica
-// unica, so que aqui vale pra todas as musicas da sequencia.
-const songChords = (song: PlaylistReaderSong) => {
-  if (props.keyboardAssignment && song.metadata?.keyboardChords) {
-    return song.metadata.keyboardChords;
-  }
-  return song.metadata?.chords || "";
+// Tom de cada música para quem está lendo. O valor local responde na hora;
+// quem salva é o pai (por pessoa e música).
+const localSteps = ref<Record<string, number>>({});
+const stepsFor = (songId: string) =>
+  normalizeTransposeSteps(localSteps.value[songId] ?? props.preferences[songId]?.transposeSteps);
+const setSteps = (songId: string, steps: number) => {
+  const normalized = normalizeTransposeSteps(steps);
+  localSteps.value = { ...localSteps.value, [songId]: normalized };
+  emit("update:transposeSteps", songId, normalized);
 };
+
+// Mesma regra do leitor de música única: cifra de teclado para quem está no
+// teclado, senão a cifra pessoal, senão a oficial - no tom do músico.
+const chordSheetFor = (song: PlaylistReaderSong) => {
+  const preference = props.preferences[song.id];
+  return resolveReaderChords({
+    song,
+    steps: stepsFor(song.id),
+    keyboard: props.keyboardAssignment,
+    personalChords: preference?.chords,
+    personalKey: preference?.personalKey,
+  });
+};
+const chordSheets = computed(() =>
+  Object.fromEntries(props.songs.map((song) => [song.id, chordSheetFor(song)])),
+);
 
 const scrollSpeedLabel = computed(() =>
   scrollSpeed.value > 0
@@ -570,6 +607,10 @@ onBeforeUnmount(() => {
   font-size: 0.95rem;
   font-weight: 600;
   margin-top: 2px;
+}
+
+.playlist-song-key {
+  margin-top: 8px;
 }
 
 .playlist-song-chips {

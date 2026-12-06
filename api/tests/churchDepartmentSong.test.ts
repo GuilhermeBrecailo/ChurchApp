@@ -365,7 +365,7 @@ describe("ChurchDepartmentAdapters - musicas", () => {
         makeRequest({ params: { songId: "song-1" } }),
       );
 
-      expect(result).toEqual({ id: null, personalKey: "", chords: "", notes: "", updatedAt: null });
+      expect(result).toEqual({ id: null, personalKey: "", chords: "", notes: "", transposeSteps: 0, updatedAt: null });
     });
 
     it("getChurchSongPreference rejeita musica de outra igreja", async () => {
@@ -390,6 +390,39 @@ describe("ChurchDepartmentAdapters - musicas", () => {
       );
 
       expect(result.personalKey).toBe("D");
+    });
+
+    it("updateChurchSongPreference so muda o tom do musico sem apagar a cifra pessoal", async () => {
+      mockPrismaClient.mediaItem.findFirst.mockResolvedValue({ id: "song-1" });
+      mockPrismaClient.userSongPreference.upsert.mockResolvedValue({ id: "pref-1", transposeSteps: 11 });
+
+      await adapters.updateChurchSongPreference(
+        makeRequest({ params: { songId: "song-1" }, body: { transposeSteps: -1 } }),
+      );
+
+      const call = mockPrismaClient.userSongPreference.upsert.mock.calls.at(-1)[0];
+      expect(call.update).toEqual({ transposeSteps: 11 });
+      expect(call.create).toMatchObject({ transposeSteps: 11, chords: null, personalKey: null });
+      expect(call.select).toMatchObject({ transposeSteps: true });
+    });
+
+    it("updateChurchSongPreference rejeita tom do musico invalido", async () => {
+      mockPrismaClient.mediaItem.findFirst.mockResolvedValue({ id: "song-1" });
+
+      await expect(
+        adapters.updateChurchSongPreference(
+          makeRequest({ params: { songId: "song-1" }, body: { transposeSteps: "dois" } }),
+        ),
+      ).rejects.toThrow("Tom invalido");
+    });
+
+    it("getChurchSongPreference devolve tom do musico zerado por padrao", async () => {
+      mockPrismaClient.mediaItem.findFirst.mockResolvedValue({ id: "song-1" });
+      mockPrismaClient.userSongPreference.findUnique.mockResolvedValue(null);
+
+      const result = await adapters.getChurchSongPreference(makeRequest({ params: { songId: "song-1" } }));
+
+      expect(result.transposeSteps).toBe(0);
     });
   });
 

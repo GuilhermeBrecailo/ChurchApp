@@ -214,7 +214,12 @@ export interface SongPreference {
   personalKey?: string | null;
   chords?: string | null;
   notes?: string | null;
+  transposeSteps?: number;
   updatedAt?: string | null;
+}
+
+export interface MySongPreference extends SongPreference {
+  mediaItem: { id: string };
 }
 
 interface CreateDepartmentDTO {
@@ -397,6 +402,7 @@ interface UpdateSongPreferenceDTO {
   personalKey?: string | null;
   chords?: string | null;
   notes?: string | null;
+  transposeSteps?: number;
 }
 
 export const useDepartments = () => {
@@ -962,6 +968,16 @@ export const useDepartments = () => {
     );
   };
 
+  const getMySongPreferences = async (): Promise<ApiResponse<MySongPreference[]>> => {
+    return await $customFetch<MySongPreference[]>(
+      `${config.public.URL_BACKEND}/api/church/my-song-preferences`,
+      {
+        method: "GET",
+        headers: authHeaders(),
+      },
+    );
+  };
+
   const updateSongPreference = async (
     songId: string,
     preference: UpdateSongPreferenceDTO,
@@ -1091,6 +1107,7 @@ export const useDepartments = () => {
     previewSongsFromPdf,
     importSongsFromPdf,
     getSongPreference,
+    getMySongPreferences,
     updateSongPreference,
     reorderScheduleMediaItems,
     setScheduleMediaItemLeader,

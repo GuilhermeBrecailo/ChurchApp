@@ -131,6 +131,24 @@ describe("demo server", () => {
     assert.equal(updated.confirmationStatus, "CONFIRMED");
   });
 
+  it("tom do músico salva sozinho, sem apagar a cifra pessoal", async () => {
+    setPersona("membro");
+    const before = await data<any>("GET", "/api/church/songs/song-esperanca-viva/preference");
+    assert.equal(before.transposeSteps, 0);
+    assert.equal(before.notes, "Capo na 2ª casa");
+
+    const saved = await data<any>("PATCH", "/api/church/songs/song-esperanca-viva/preference", { transposeSteps: -2 });
+    assert.equal(saved.transposeSteps, 10);
+    assert.equal(saved.personalKey, "D");
+    assert.equal(saved.notes, "Capo na 2ª casa");
+
+    const mine = await data<any[]>("GET", "/api/church/my-song-preferences");
+    assert.equal(mine.find((item) => item.mediaItem.id === "song-esperanca-viva").transposeSteps, 10);
+
+    const invalid = await call("PATCH", "/api/church/songs/song-esperanca-viva/preference", { transposeSteps: "2" });
+    assert.equal((invalid.body as { status: number }).status, 409);
+  });
+
   it("personas mostram o que cada uma deve ver", async () => {
     setPersona("lider");
     const lider = await data("GET", "/api/me");

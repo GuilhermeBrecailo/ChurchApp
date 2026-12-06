@@ -1,0 +1,1 @@
+ALTER TABLE "UserSongPreference" ADD COLUMN "transposeSteps" INTEGER NOT NULL DEFAULT 0;

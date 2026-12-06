@@ -12,6 +12,7 @@ import {
   transposeChordText,
 } from "../useSongChords";
 import { duplicateSongTitleMessage } from "../../app/utils/songMessages";
+import { normalizeTransposeSteps } from "../../app/utils/readerChords";
 import { useSchedules } from "../useSchedules";
 
 /**
@@ -29,6 +30,12 @@ export function useSongViewer() {
   const isSaving = ref(false);
   const error = ref("");
   const lastPersonalKey = ref("");
+  // O que está salvo no servidor - o formulário vem pré-preenchido com a
+  // cifra oficial, então não serve para saber se existe cifra pessoal.
+  const saved = reactive({ personalKey: "", chords: "" });
+  // Tom do músico: quantos semitons ele sobe a cifra. Salva sozinho.
+  const transposeSteps = ref(0);
+  let transposeSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
   const loadPreference = async (target: DepartmentSong) => {
     error.value = "";
@@ -36,6 +43,9 @@ export function useSongViewer() {
     personal.personalKey = "";
     personal.chords = target.metadata?.chords || "";
     personal.notes = "";
+    saved.personalKey = "";
+    saved.chords = "";
+    transposeSteps.value = 0;
     try {
       const { data, error: loadError } = await getSongPreference(target.id);
       if (loadError) {
@@ -45,6 +55,9 @@ export function useSongViewer() {
       personal.personalKey = data?.personalKey || "";
       personal.chords = data?.chords || target.metadata?.chords || "";
       personal.notes = data?.notes || "";
+      saved.personalKey = data?.personalKey || "";
+      saved.chords = data?.chords || "";
+      transposeSteps.value = normalizeTransposeSteps(data?.transposeSteps);
       lastPersonalKey.value = normalizeSongKey(personal.personalKey || target.metadata?.key || "");
     } finally {
       isLoading.value = false;
@@ -91,10 +104,27 @@ export function useSongViewer() {
       personal.personalKey = data.personalKey || "";
       personal.chords = data.chords || "";
       personal.notes = data.notes || "";
+      saved.personalKey = data.personalKey || "";
+      saved.chords = data.chords || "";
       return true;
     } finally {
       isSaving.value = false;
     }
+  };
+
+  const changeTransposeSteps = (steps: number) => {
+    const target = song.value;
+    if (!target) return;
+    transposeSteps.value = normalizeTransposeSteps(steps);
+    if (transposeSaveTimer) clearTimeout(transposeSaveTimer);
+    // Espera o músico parar de tocar no +/- antes de salvar.
+    transposeSaveTimer = setTimeout(async () => {
+      transposeSaveTimer = null;
+      const { error: saveError } = await updateSongPreference(target.id, {
+        transposeSteps: transposeSteps.value,
+      });
+      if (saveError) error.value = saveError;
+    }, 600);
   };
 
   return {
@@ -102,6 +132,9 @@ export function useSongViewer() {
     song,
     tab,
     personal,
+    saved,
+    transposeSteps,
+    changeTransposeSteps,
     isLoading,
     isSaving,
     error,

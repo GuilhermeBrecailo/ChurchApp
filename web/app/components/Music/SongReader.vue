@@ -42,39 +42,13 @@
           <v-card class="song-reader-controls-card app-surface" min-width="288" elevation="0">
             <v-card-text class="pa-4">
               <template v-if="tab === 'chords'">
-                <p class="song-reader-control-label mb-2">Tom</p>
-                <div class="song-reader-key-row mb-2">
-                  <v-btn
-                    variant="tonal"
-                    color="grey-darken-1"
-                    size="small"
-                    class="text-none"
-                    aria-label="Um tom abaixo"
-                    @click="transposeBy(-1)"
-                  >
-                    -1
-                  </v-btn>
-                  <v-chip size="small" color="orange-darken-3" variant="tonal">
-                    {{ currentKeyLabel }}
-                  </v-chip>
-                  <v-btn
-                    variant="tonal"
-                    color="grey-darken-1"
-                    size="small"
-                    class="text-none"
-                    aria-label="Um tom acima"
-                    @click="transposeBy(1)"
-                  >
-                    +1
-                  </v-btn>
-                </div>
-
+                <p class="song-reader-control-label mb-2">Meu tom</p>
                 <v-select
                   :model-value="selectedKey"
                   :items="keyOptions"
                   :disabled="!baseKey"
-                  :hint="baseKey ? undefined : 'Cadastre o tom da música para trocar por aqui'"
-                  :persistent-hint="!baseKey"
+                  :hint="baseKey ? 'Só você vê a cifra neste tom.' : 'Cadastre o tom da música para escolher por aqui'"
+                  persistent-hint
                   label="Trocar para"
                   variant="outlined"
                   density="compact"
@@ -138,13 +112,23 @@
       </v-tabs>
 
       <div class="song-reader-chips">
-        <v-chip v-if="currentKeyChip" size="small" variant="tonal" color="orange-darken-3">
+        <v-chip v-if="currentKeyChip && tab !== 'chords'" size="small" variant="tonal" color="orange-darken-3">
           {{ currentKeyChip }}
         </v-chip>
         <v-chip v-if="song.metadata?.bpm" size="small" variant="tonal">
           {{ song.metadata.bpm }} BPM
         </v-chip>
       </div>
+    </div>
+
+    <div v-if="tab === 'chords'" class="song-reader-keybar">
+      <span class="song-reader-keybar-label">Meu tom</span>
+      <MusicKeyStepper
+        :current-key="currentKey"
+        :original-key="baseKey"
+        :steps="transposeSteps"
+        @change="setTransposeSteps"
+      />
     </div>
 
     <div class="song-reader-text-wrap">
@@ -188,8 +172,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-vue-next";
+import { normalizeTransposeSteps, resolveReaderChords } from "../../utils/readerChords";
 
 export type SongReaderSong = {
   id: string;
@@ -216,6 +201,8 @@ const props = withDefaults(
     /** Cifra pessoal do usuário: quando existe, prevalece sobre a oficial. */
     personalChords?: string;
     personalKey?: string;
+    /** Tom do músico em semitons (0..11), salvo por pessoa e música. */
+    transposeSteps?: number;
     /** Usado pelo modo "auto" do seletor de instrumento. */
     keyboardAssignment?: boolean;
   }>(),
@@ -226,6 +213,7 @@ const props = withDefaults(
     tab: "lyrics",
     personalChords: "",
     personalKey: "",
+    transposeSteps: 0,
     keyboardAssignment: false,
   },
 );
@@ -236,6 +224,7 @@ const emit = defineEmits<{
   next: [];
   "update:tab": [value: "lyrics" | "chords"];
   "edit-personal-chords": [];
+  "update:transposeSteps": [value: number];
 }>();
 
 const tab = ref<"lyrics" | "chords">(props.tab);
@@ -268,9 +257,19 @@ const toggleAutoScroll = () => {
     songTextRenderer.value?.resume();
   }
 };
-// Cordas e teclado transpõem de forma independente - trocar o tom com
-// teclado selecionado não pode mexer no tom da cifra de cordas, e vice-versa.
-const transposeStepsByInstrument = reactive({ default: 0, keyboard: 0 });
+// Tom do músico: vem salvo de fora (por pessoa e música). O valor local deixa
+// o +/- responder na hora, sem esperar o servidor.
+const transposeSteps = ref(normalizeTransposeSteps(props.transposeSteps));
+watch(
+  () => props.transposeSteps,
+  (value) => {
+    transposeSteps.value = normalizeTransposeSteps(value);
+  },
+);
+const setTransposeSteps = (steps: number) => {
+  transposeSteps.value = normalizeTransposeSteps(steps);
+  emit("update:transposeSteps", transposeSteps.value);
+};
 
 watch(
   () => props.tab,
@@ -281,21 +280,8 @@ watch(
 
 watch(tab, (value) => emit("update:tab", value));
 
-// Transposição é por música: trocar de faixa na playlist não pode herdar o tom
-// da anterior.
-watch(
-  () => props.song?.id,
-  () => {
-    transposeStepsByInstrument.default = 0;
-    transposeStepsByInstrument.keyboard = 0;
-  },
-);
-
 const keyOptions = SONG_KEY_OPTIONS;
 
-const baseKey = computed(() =>
-  normalizeSongKey(props.personalKey || props.song?.metadata?.key || ""),
-);
 
 const useKeyboardChords = computed(
   () =>
@@ -303,41 +289,29 @@ const useKeyboardChords = computed(
     (instrument.value === "auto" && props.keyboardAssignment),
 );
 
-const activeInstrumentKey = computed(() =>
-  useKeyboardChords.value ? "keyboard" : "default",
+const chordSheet = computed(() =>
+  resolveReaderChords({
+    song: props.song ?? { metadata: null },
+    steps: transposeSteps.value,
+    keyboard: useKeyboardChords.value,
+    personalChords: props.personalChords,
+    personalKey: props.personalKey,
+  }),
 );
 
-const transposeSteps = computed(() => transposeStepsByInstrument[activeInstrumentKey.value]);
-
-const officialChords = computed(() => {
-  if (!props.song) return "";
-
-  if (useKeyboardChords.value && props.song.metadata?.keyboardChords) {
-    return props.song.metadata.keyboardChords;
-  }
-
-  return props.personalChords || props.song.metadata?.chords || "";
-});
+const baseKey = computed(() => chordSheet.value.originalKey);
 
 const readerText = computed(() => {
   if (!props.song) return "";
 
-  if (tab.value === "chords") {
-    return transposeChordText(officialChords.value, transposeSteps.value);
-  }
+  if (tab.value === "chords") return chordSheet.value.text;
 
   return props.song.metadata?.lyrics || "";
 });
 
-const currentKey = computed(() =>
-  baseKey.value ? transposeSongKey(baseKey.value, transposeSteps.value) : "",
-);
+const currentKey = computed(() => chordSheet.value.key);
 
 const selectedKey = computed(() => currentKey.value || null);
-
-const currentKeyLabel = computed(() =>
-  currentKey.value ? `Tom ${songKeyLabel(currentKey.value)}` : "Tom não cadastrado",
-);
 
 const currentKeyChip = computed(() => {
   if (tab.value !== "chords") {
@@ -374,15 +348,10 @@ const effectiveScrollSpeed = computed(() => {
   );
 });
 
-const transposeBy = (steps: number) => {
-  const current = transposeStepsByInstrument[activeInstrumentKey.value];
-  transposeStepsByInstrument[activeInstrumentKey.value] = ((current + steps) % 12 + 12) % 12;
-};
-
 const applyKey = (value: string | null) => {
   if (!value || !baseKey.value) return;
 
-  transposeStepsByInstrument[activeInstrumentKey.value] = songKeyDistance(baseKey.value, value);
+  setTransposeSteps(songKeyDistance(baseKey.value, value));
 };
 
 defineExpose({ tab });
@@ -462,14 +431,24 @@ defineExpose({ tab });
   font-weight: 800;
 }
 
-.song-reader-key-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .song-reader-instrument {
   width: 100%;
+}
+
+.song-reader-keybar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--app-color-border);
+}
+
+.song-reader-keybar-label {
+  color: var(--app-color-text-muted, inherit);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .song-reader-text-wrap {

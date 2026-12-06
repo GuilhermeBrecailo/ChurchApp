@@ -386,6 +386,8 @@ export interface DemoSongPreference {
   userId: Id;
   mediaItemId: Id;
   personalKey: string | null;
+  /** Semitons que o músico sobe a cifra (0..11). Ausente = 0. */
+  transposeSteps?: number;
   chords: string | null;
   notes: string | null;
   updatedAt: string;

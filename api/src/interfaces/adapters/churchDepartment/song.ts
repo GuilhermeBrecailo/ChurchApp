@@ -43,6 +43,23 @@ function parseSongKey(rawKey?: string | null) {
   return normalized;
 }
 
+const songPreferenceSelect = {
+  id: true,
+  personalKey: true,
+  chords: true,
+  notes: true,
+  transposeSteps: true,
+  updatedAt: true,
+} as const;
+
+/** Tom do músico em semitons, guardado sempre como 0..11. */
+function parseTransposeSteps(value: unknown) {
+  if (typeof value !== "number" || !Number.isInteger(value)) {
+    throw new DomainError("Tom invalido");
+  }
+  return ((value % 12) + 12) % 12;
+}
+
 export class SongAdapters {
   constructor(private context: DepartmentContext) {}
 
@@ -640,13 +657,7 @@ export class SongAdapters {
           mediaItemId: songId,
         },
       },
-      select: {
-        id: true,
-        personalKey: true,
-        chords: true,
-        notes: true,
-        updatedAt: true,
-      },
+      select: songPreferenceSelect,
     });
 
     return (
@@ -655,6 +666,7 @@ export class SongAdapters {
         personalKey: "",
         chords: "",
         notes: "",
+        transposeSteps: 0,
         updatedAt: null,
       }
     );
@@ -663,10 +675,11 @@ export class SongAdapters {
   async updateChurchSongPreference(request: FastifyRequest) {
     const user = await this.context.getCurrentUser(request);
     const { songId } = request.params as { songId?: string };
-    const body = request.body as {
+    const body = (request.body ?? {}) as {
       personalKey?: string | null;
       chords?: string | null;
       notes?: string | null;
+      transposeSteps?: unknown;
     };
 
     if (!songId) {
@@ -690,6 +703,21 @@ export class SongAdapters {
       throw new DomainError("Musica nao encontrada nesta igreja");
     }
 
+    // Parcial: só muda o que veio no corpo. O leitor salva o tom do músico
+    // sozinho, sem reenviar a cifra pessoal - e não pode apagá-la.
+    const changes: {
+      personalKey?: string | null;
+      chords?: string | null;
+      notes?: string | null;
+      transposeSteps?: number;
+    } = {};
+    if (body.personalKey !== undefined) changes.personalKey = body.personalKey?.trim() || null;
+    if (body.chords !== undefined) changes.chords = cleanSongText(body.chords) || null;
+    if (body.notes !== undefined) changes.notes = body.notes?.trim() || null;
+    if (body.transposeSteps !== undefined) {
+      changes.transposeSteps = parseTransposeSteps(body.transposeSteps);
+    }
+
     const preference = await $prismaClient.userSongPreference.upsert({
       where: {
         userId_mediaItemId: {
@@ -701,22 +729,13 @@ export class SongAdapters {
         id: crypto.randomUUID(),
         userId: user.id,
         mediaItemId: songId,
-        personalKey: body.personalKey?.trim() || null,
-        chords: cleanSongText(body.chords) || null,
-        notes: body.notes?.trim() || null,
+        personalKey: null,
+        chords: null,
+        notes: null,
+        ...changes,
       },
-      update: {
-        personalKey: body.personalKey?.trim() || null,
-        chords: cleanSongText(body.chords) || null,
-        notes: body.notes?.trim() || null,
-      },
-      select: {
-        id: true,
-        personalKey: true,
-        chords: true,
-        notes: true,
-        updatedAt: true,
-      },
+      update: changes,
+      select: songPreferenceSelect,
     });
 
     return preference;
@@ -736,11 +755,7 @@ export class SongAdapters {
         },
       },
       select: {
-        id: true,
-        personalKey: true,
-        chords: true,
-        notes: true,
-        updatedAt: true,
+        ...songPreferenceSelect,
         mediaItem: {
           select: {
             id: true,
