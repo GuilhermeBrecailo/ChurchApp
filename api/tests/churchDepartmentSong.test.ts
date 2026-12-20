@@ -462,6 +462,21 @@ describe("ChurchDepartmentAdapters - musicas", () => {
       ).rejects.toThrow("Musica nao encontrada no Cifra Club");
     });
 
+    it("explica quando o Cifra Club bloqueia a importacao", async () => {
+      global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 403 }) as unknown as typeof fetch;
+
+      await expect(
+        adapters.importCifraClubSong(
+          makeRequest({
+            params: { id: "dept-1" },
+            body: { url: "https://www.cifraclub.com.br/artista/musica" },
+          }),
+        ),
+      ).rejects.toThrow(
+        "O Cifra Club bloqueou a importacao automatica. Baixe o PDF da cifra no Cifra Club e use Importar de PDF, ou cole a cifra na musica.",
+      );
+    });
+
     it("extrai cifra, tom e link do youtube da pagina", async () => {
       const html = `
         <title>Musica Boa - Artista X - Cifra Club</title>
