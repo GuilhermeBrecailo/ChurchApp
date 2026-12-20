@@ -42,6 +42,9 @@ const props = withDefaults(
      * (usado na leitura em sequencia, onde varias musicas ficam empilhadas
      * num unico scroll continuo). */
     flow?: boolean;
+    /** Escala de fonte aplicada pelo pai (via CSS). Mudou, refaz o ajuste a
+     * largura - sem isso o A+/A- deixava a cifra cortada na borda. */
+    fontScale?: number;
   }>(),
   {
     text: "",
@@ -55,6 +58,7 @@ const props = withDefaults(
     maxFontSize: 0,
     bold: false,
     flow: false,
+    fontScale: 1,
   },
 );
 
@@ -338,7 +342,7 @@ watch(
   },
 );
 
-watch(() => [props.fitWidth, props.dense], scheduleFit);
+watch(() => [props.fitWidth, props.dense, props.fontScale], scheduleFit);
 
 onMounted(() => {
   startAutoScroll();
@@ -385,6 +389,10 @@ defineExpose({
   padding: 14px;
   tab-size: 4;
   border-color: var(--app-color-border);
+  /* Navegador de celular infla texto por conta propria em bloco largo
+   * (font boosting) - estourava a cifra pra fora da tela e ignorava o A+/A-. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 .song-text-renderer--chords {

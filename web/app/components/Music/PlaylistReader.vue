@@ -81,6 +81,10 @@
                   <v-icon size="18">mdi-plus</v-icon>
                 </v-btn>
               </div>
+              <p v-if="tab === 'chords'" class="text-caption text-grey-darken-1 mt-n1 mb-3">
+                Na cifra, a letra cresce até a linha mais longa encostar na borda da tela.
+                Deite o celular para ela ficar maior.
+              </p>
 
               <v-switch
                 v-model="isBold"
@@ -156,6 +160,7 @@
           :text="tab === 'chords' ? chordSheets[song.id]?.text ?? '' : song.metadata?.lyrics || ''"
           :empty-text="tab === 'chords' ? 'Cifra não cadastrada.' : 'Letra não cadastrada.'"
           :bold="isBold"
+          :font-scale="fontScale"
           flow
         />
 
