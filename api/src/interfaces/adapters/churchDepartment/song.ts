@@ -21,6 +21,8 @@ import {
   preserveCifraClubDisplayOptions,
 } from "./cifraClub";
 
+const CIFRA_CLUB_BLOCKED_STATUSES = new Set([401, 403, 429, 503]);
+
 const cleanSongText = (value?: string | null) => stripInvisibleChars(value ?? "").trim();
 
 const songSelect = {
@@ -119,6 +121,13 @@ export class SongAdapters {
     });
 
     if (!response.ok) {
+      // 403/429/503: o Cifra Club barra acesso automatico (anti-robo), nao e
+      // que a musica nao exista. Indica o caminho que funciona.
+      if (CIFRA_CLUB_BLOCKED_STATUSES.has(response.status)) {
+        throw new DomainError(
+          "O Cifra Club bloqueou a importacao automatica. Baixe o PDF da cifra no Cifra Club e use Importar de PDF, ou cole a cifra na musica.",
+        );
+      }
       throw new DomainError("Musica nao encontrada no Cifra Club");
     }
 
