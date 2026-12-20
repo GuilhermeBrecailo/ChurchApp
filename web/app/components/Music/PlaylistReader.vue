@@ -622,7 +622,7 @@ onBeforeUnmount(() => {
 }
 
 .playlist-song-text {
-  font-size: calc(1.1rem * var(--reader-font-scale, 1));
+  font-size: calc(1.25rem * var(--reader-font-scale, 1));
   line-height: 1.85;
 }
 
@@ -658,7 +658,7 @@ onBeforeUnmount(() => {
   }
 
   .playlist-song-text {
-    font-size: calc(1rem * var(--reader-font-scale, 1));
+    font-size: calc(1.15rem * var(--reader-font-scale, 1));
   }
 
   .playlist-reader-body {

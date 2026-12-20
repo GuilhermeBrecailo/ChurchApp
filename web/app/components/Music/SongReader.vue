@@ -467,7 +467,7 @@ defineExpose({ tab });
   -webkit-overflow-scrolling: touch;
   border: 0;
   border-radius: 0;
-  font-size: 1.1rem;
+  font-size: 1.25rem;
   line-height: 1.85;
   padding: 20px;
 }
@@ -507,8 +507,8 @@ defineExpose({ tab });
   }
 
   .song-reader-text {
-    font-size: 1rem;
-    padding: 16px;
+    font-size: 1.15rem;
+    padding: 16px 10px;
   }
 
   .song-reader-toolbar {
