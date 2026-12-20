@@ -396,6 +396,29 @@ function blockToSong(block: string): ExtractedSong | null {
   const firstContentIndex = lines.findIndex((line) => line.length > 0);
   if (firstContentIndex === -1) return null;
 
+  // Cifra montada a mao, sem titulo: a pagina abre direto em "Tom: D". O tom
+  // vira o tom da musica e o titulo sai da primeira linha de letra (dá pra
+  // renomear na previa da importacao). Essa linha continua na letra.
+  const leadingKey = lines[firstContentIndex].match(/^Tom:\s*(\S+)\s*$/i)?.[1] ?? "";
+  if (leadingKey && CHORD_TOKEN_RE.test(leadingKey)) {
+    const bodyLines = lines.slice(firstContentIndex + 1);
+    const { lyricLines, chordLines } = splitLyricsFromChords(bodyLines);
+    const title = lyricLines
+      .map((line) => line.trim())
+      .find((line) => line && !SECTION_TAG_PREFIX_RE.test(line))
+      ?.slice(0, MAX_TITLE_LENGTH)
+      .trim();
+    if (!title) return null;
+
+    return {
+      title,
+      artist: "",
+      key: leadingKey,
+      lyrics: lyricLines.join("\n").trim(),
+      chords: chordLines.join("\n").trimEnd(),
+    };
+  }
+
   const title = lines[firstContentIndex].slice(0, MAX_TITLE_LENGTH).trim();
   if (!title) return null;
 
@@ -759,8 +782,19 @@ export function extractSongsFromPages(rawPages: string[]): ExtractedSong[] {
   }
 
   const blockSongs: ExtractedSong[] = [];
+  // A pagina anterior terminou numa linha de acordes: a letra desses acordes
+  // ficou na pagina seguinte, entao ela continua a mesma musica mesmo
+  // abrindo com uma linha de letra comum (que pareceria um titulo).
+  let previousPageEndsOnChords = false;
 
   for (const page of pages) {
+    const pageEndsOnChords = (() => {
+      const lastLine = page.split("\n").map((line) => line.trim()).filter(Boolean).pop() ?? "";
+      return isChordLine(lastLine);
+    })();
+    const continuesFromChords = previousPageEndsOnChords;
+    if (page.trim()) previousPageEndsOnChords = pageEndsOnChords;
+
     splitIntoBlocks(page).forEach((block, blockIndex) => {
       const song = blockToSong(block);
       if (!song) return;
@@ -772,7 +806,7 @@ export function extractSongsFromPages(rawPages: string[]): ExtractedSong[] {
       const continuesPreviousSong =
         blockIndex === 0 &&
         blockSongs.length > 0 &&
-        (SECTION_TAG_PREFIX_RE.test(firstLine) || isChordLine(firstLine));
+        (continuesFromChords || SECTION_TAG_PREFIX_RE.test(firstLine) || isChordLine(firstLine));
 
       if (continuesPreviousSong) {
         const previous = blockSongs[blockSongs.length - 1];

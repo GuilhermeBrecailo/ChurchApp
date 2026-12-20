@@ -507,6 +507,36 @@ describe("extractSongsFromPages", () => {
     expect(songs[0].lyrics).toContain("Terceira linha");
   });
 
+  it("mantem como uma musica so a cifra sem titulo que comeca em 'Tom:' e quebra a pagina entre o acorde e a letra", () => {
+    // Caso real: medley montado a mao (sem titulo, so "Tom: D" no topo). A
+    // pagina termina numa linha de acorde e a letra desse acorde abre a
+    // pagina seguinte - isso e continuacao, nao musica nova.
+    const songs = extractSongsFromPages([
+      ["Tom: D", "[Intro] D", "[Primeira Parte]", " Bm D", "Tu proves o fogo", "[Refrao]", " Bm", "Enche-me, Deus", "    G"].join("\n"),
+      ["Enche-me, Deus", "   D", "Enche-me, Deus", "  A", "Enche-me", "    Bm"].join("\n"),
+      ["Enche-me", "  G", "Ate transbordar"].join("\n"),
+      ["[Refrao]", "Bm", "Eu ainda tenho tanta sede", "[Intro] Bm A G Em"].join("\n"),
+    ]);
+
+    expect(songs).toHaveLength(1);
+    expect(songs[0].title).toBe("Tu proves o fogo");
+    expect(songs[0].key).toBe("D");
+    expect(songs[0].lyrics).not.toContain("Tom:");
+    expect(songs[0].lyrics).toContain("Tu proves o fogo");
+    expect(songs[0].lyrics).toContain("Ate transbordar");
+    expect(songs[0].lyrics).toContain("Eu ainda tenho tanta sede");
+    expect(songs[0].chords).toContain("[Intro] D");
+  });
+
+  it("continua separando musicas quando a pagina anterior termina em letra", () => {
+    const songs = extractSongsFromPages([
+      ["Primeira Musica", "G   D", "Termina em letra"].join("\n"),
+      ["Segunda Musica", "C   G", "Outra letra"].join("\n"),
+    ]);
+
+    expect(songs.map((song) => song.title)).toEqual(["Primeira Musica", "Segunda Musica"]);
+  });
+
   it("le titulo em duas linhas e ignora rodape de impressao no PDF do Cifra Club", () => {
     const songs = extractSongsFromPages([
       [
