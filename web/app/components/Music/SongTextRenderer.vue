@@ -160,7 +160,9 @@ const measureCharWidth = (fontSize: number) => {
   probe.textContent = "0".repeat(50);
   probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font-family:inherit;font-weight:900;font-size:${fontSize}px;`;
   container.appendChild(probe);
-  const width = probe.getBoundingClientRect().width / 50;
+  // offsetWidth ignora transform: o dialog abre com animacao de escala e o
+  // getBoundingClientRect mediria a letra menor/maior do que ela fica.
+  const width = probe.offsetWidth / 50;
   probe.remove();
 
   return width;
@@ -387,6 +389,8 @@ defineExpose({
 
 .song-text-renderer--chords {
   white-space: pre;
+  /* Mono aperta um pouco: cabe mais coluna na tela e a cifra encolhe menos. */
+  letter-spacing: -0.04em;
 }
 
 .song-text-renderer--fit {
