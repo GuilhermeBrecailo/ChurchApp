@@ -308,6 +308,7 @@ describe("dispatchMessageSend / runSendLoop (7.1, 7.3)", () => {
     mockPrismaClient.messageTemplate.findUnique.mockResolvedValue({
       id: "t1",
       crunchId: "church-1",
+      name: "Pós-culto",
       body: "Oi {nome}, foi bom te ver hoje!",
     });
     mockPrismaClient.rosterMember.findMany.mockResolvedValue([
@@ -334,6 +335,7 @@ describe("dispatchMessageSend / runSendLoop (7.1, 7.3)", () => {
       data: {
         crunchId: "church-1",
         templateId: "t1",
+        templateName: "Pós-culto",
         ruleId: null,
         audience: "MEMBER",
         status: "PROCESSING",

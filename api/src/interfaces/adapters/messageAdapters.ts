@@ -136,6 +136,7 @@ export async function runSendLoop(
 export async function createLogAndDispatch(params: {
   crunchId: string;
   templateId: string;
+  templateName?: string;
   templateBody: string;
   audience: string;
   ruleId?: string | null;
@@ -145,6 +146,7 @@ export async function createLogAndDispatch(params: {
     data: {
       crunchId: params.crunchId,
       templateId: params.templateId,
+      ...(params.templateName ? { templateName: params.templateName } : {}),
       ruleId: params.ruleId ?? null,
       audience: params.audience,
       status: "PROCESSING",
@@ -221,6 +223,7 @@ export async function dispatchMessageSend(params: {
   return createLogAndDispatch({
     crunchId: params.crunchId,
     templateId: template.id,
+    templateName: template.name,
     templateBody: template.body,
     audience: params.audience,
     ruleId: params.ruleId,

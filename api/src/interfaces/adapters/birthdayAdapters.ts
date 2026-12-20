@@ -224,6 +224,7 @@ export class BirthdayAdapters {
     return createLogAndDispatch({
       crunchId: user.crunchId,
       templateId: template.id,
+      templateName: template.name,
       templateBody: template.body,
       audience: "BIRTHDAY",
       recipients: recipients.map((member) => ({ id: member.id, name: member.name, phone: member.phone })),

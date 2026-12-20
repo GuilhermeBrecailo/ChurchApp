@@ -209,7 +209,7 @@ describe("AdminAdapters.getChurches plan fields", () => {
         plan: "PRO",
         subscriptionStatus: "TRIALING",
         trialEndsAt: new Date("2026-04-01"),
-        _count: { users: 1, departments: 0, pastorHistory: 1 },
+        _count: { memberships: 1, departments: 0, pastorHistory: 1 },
       },
     ]);
 

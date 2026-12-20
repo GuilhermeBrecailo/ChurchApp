@@ -55,6 +55,7 @@ export interface MessageLog {
   finishedAt: string | null;
   ruleId: string | null;
   templateId: string | null;
+  templateName?: string | null;
   template: { name: string } | null;
 }
 

@@ -143,6 +143,7 @@ export type SentSources = {
     successCount: number;
     failedCount: number;
     ruleId: string | null;
+    templateName?: string | null;
     template: { name: string } | null;
   }[];
 };
@@ -222,7 +223,9 @@ export function buildSentHistory(sources: SentSources): SentItem[] {
       id: log.id,
       kind: "WHATSAPP",
       kindLabel: "WhatsApp",
-      title: log.template?.name || "Modelo apagado",
+      // templateName e a copia salva no envio; logs antigos de modelo ja
+      // excluido nao tem nome nenhum, entao cai num titulo neutro.
+      title: log.templateName || log.template?.name || "Mensagem de WhatsApp",
       date: log.createdAt,
       meta: whatsappLogMeta(log),
       manageable: false,

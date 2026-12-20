@@ -184,7 +184,7 @@
                   :aria-label="`Subir ${song.title}`"
                   @click="moveSong(index, -1)"
                 >
-                  <ChevronUp :size="18" />
+                  <ArrowUp :size="16" />
                 </v-btn>
                 <v-btn
                   icon
@@ -194,7 +194,7 @@
                   :aria-label="`Descer ${song.title}`"
                   @click="moveSong(index, 1)"
                 >
-                  <ChevronDown :size="18" />
+                  <ArrowDown :size="16" />
                 </v-btn>
               </div>
             </li>
@@ -364,11 +364,11 @@
  */
 import { computed, ref, watch } from "vue";
 import {
+  ArrowDown,
+  ArrowUp,
   BellRing,
   CalendarDays,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Circle,
   ClipboardCheck,
   Clock,
